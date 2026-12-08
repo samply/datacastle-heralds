@@ -1,0 +1,24 @@
+# External systems for the patient-report demo. All bound to 127.0.0.1.
+#   :8080  Blaze FHIR server (Samply)          http://127.0.0.1:8080/fhir
+#   :8081  parameter config API (static JSON)  http://127.0.0.1:8081/report-params.json
+#   :8082  report store (HTTP PUT / browse)    http://127.0.0.1:8082/reports/
+name: datacastle-demo
+services:
+  fhir:
+    image: docker.io/samply/blaze:1.14
+    environment:
+      BASE_URL: http://127.0.0.1:8080
+      JAVA_TOOL_OPTIONS: -Xmx1g
+    ports: ["127.0.0.1:8080:8080"]
+
+  config-api:
+    image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine
+    volumes: ["./config-api:/usr/share/nginx/html:ro,Z"]
+    ports: ["127.0.0.1:8081:8080"]
+
+  store:
+    image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine
+    # Uploads live inside the container and are gone when it is removed.
+    entrypoint: ["sh", "-c", "mkdir -p /tmp/store/reports && exec nginx -g 'daemon off;'"]
+    volumes: ["./store/default.conf:/etc/nginx/conf.d/default.conf:ro,Z"]
+    ports: ["127.0.0.1:8082:8080"]

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataCastle Heralds</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
+    --cmd: #3b5bdb; --prog: #868e96; --ok: #2b8a3e; --fail: #c92a2a; --run: #e67700;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151517; --panel: #1e1e21; --ink: #ececef; --muted: #9a9aa2; --line: #2e2e33;
+            --cmd: #748ffc; --prog: #868e96; --ok: #51cf66; --fail: #ff6b6b; --run: #ffa94d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
+  header h1 { font-size: 17px; margin: 0; }
+  header span { color: var(--muted); }
+  #user { margin-left: auto; color: var(--ink); }
+  #user a { color: var(--cmd); margin-left: 8px; }
+  button:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; filter: none; }
+  .notice { margin: 16px 20px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--fail); color: var(--fail); }
+  .notice:empty { display: none; }
+  .denied { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  main { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 52px); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+  section > h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  section > h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .scroll { overflow: auto; padding: 10px 14px; flex: 1; }
+  .task { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .task:last-child { border: 0; }
+  .task b { display: block; }
+  .task code { font: 12px var(--mono); color: var(--muted); word-break: break-all; }
+  button { margin-top: 8px; font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--cmd); background: var(--cmd); color: #fff; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  .exec { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .exec.hl { outline: 2px solid var(--cmd); }
+  .exec-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .status { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; color: #fff; }
+  .status.pending { background: var(--prog); } .status.running { background: var(--run); }
+  .status.succeeded { background: var(--ok); } .status.failed { background: var(--fail); }
+  .meta { color: var(--muted); font-size: 12px; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  pre { font: 12px/1.4 var(--mono); background: var(--bg); padding: 8px; border-radius: 6px; overflow: auto; max-height: 240px; margin: 6px 0 0; white-space: pre-wrap; }
+  .outputs a { margin-right: 10px; }
+  .chain { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.done { border-color: var(--ok); color: var(--ok); }
+  .chip.active { border-color: var(--run); background: var(--run); color: #fff; }
+  .chip.failed { border-color: var(--fail); background: var(--fail); color: #fff; }
+  .steps { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
+  .steps li { padding: 2px 0; display: grid; grid-template-columns: 18px 1fr; }
+  .steps li span { color: var(--muted); word-break: break-all; }
+  .progress { margin-top: 8px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar > div { height: 100%; background: var(--run); transition: width .4s; }
+  .exec.succeeded .bar > div { background: var(--ok); } .exec.failed .bar > div { background: var(--fail); }
+  .step { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-top: 4px; }
+  .step .eta { color: var(--muted); white-space: nowrap; }
+  .error { color: var(--fail); font-family: var(--mono); font-size: 12px; }
+  .ev { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 12px; }
+  .ev:hover { background: var(--bg); }
+  .ev time { color: var(--muted); font-family: var(--mono); }
+  .ev .type { font-weight: 600; }
+  .ev .type.ExecutionTaskCommand { color: var(--cmd); } .ev .type.TaskProgress { color: var(--run); }
+  .ev .type.TaskOutputLog { color: var(--prog); font-weight: normal; }
+  .ev .type.TaskResult { color: var(--ok); }
+  .ev .line { font-family: var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev pre { grid-column: 1 / -1; }
+  .empty { color: var(--muted); padding: 10px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏰 DataCastle Heralds</h1>
+  <span>every change is an event — the executions are just a view of the log</span>
+  <div id="user"></div>
+</header>
+<div class="notice" id="notice"></div>
+<main>
+  <section>
+    <h2>Tasks</h2>
+    <div class="scroll" id="tasks"><div class="empty">loading…</div></div>
+  </section>
+  <section>
+    <h2>Executions <small>— derived from the events</small></h2>
+    <div class="scroll" id="execs"><div class="empty">No executions yet. Start a task.</div></div>
+  </section>
+  <section>
+    <h2>Event log <small id="count"></small></h2>
+    <div class="scroll" id="log"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour12: false }) : "";
+
+let cursor = null;
+let count = 0;
+const execs = new Map(); // command id -> { id, task, at, status, step, log[], result }
+
+// Fold one event into the executions view. This is the whole projection.
+function apply(e) {
+  const ev = e.event;
+  if (ev.type === "ExecutionTaskCommand") {
+    execs.set(e.id, { id: e.id, task: ev.task_name, tasks: ev.definition.tasks.map((t) => t.id), by: ev.requested_by?.username, at: e.unix_ms,
+                      status: "pending", step: null, log: [], result: null });
+  } else if (ev.type === "TaskProgress") {
+    const x = execs.get(ev.command_id);
+    if (x && ev.step != null) { x.status = "running"; x.step = { ...ev, at: e.unix_ms }; }
+  } else if (ev.type === "TaskOutputLog") {
+    const x = execs.get(ev.command_id);
+    if (x) { x.log.push(`[${ev.task_id} ${ev.stage}] ${ev.line}`); }
+  } else if (ev.type === "TaskResult") {
+    const x = execs.get(ev.command_id);
+    if (x) { x.status = ev.status; x.result = ev; x.doneAt = e.unix_ms; }
+  }
+}
+
+function renderExecs() {
+  if (!execs.size) return;
+  const open = new Set([...document.querySelectorAll("#execs details[open]")].map((d) => d.dataset.id));
+  $("execs").innerHTML = [...execs.values()].reverse().map((x) => {
+    const r = x.result;
+    const took = x.doneAt ? ` · took ${((x.doneAt - x.at) / 1000).toFixed(1)} s` : "";
+    return `<div class="exec ${x.status}" id="x-${x.id}">
+      <div class="exec-head"><b>${esc(x.task)}</b><span class="status ${x.status}">${x.status}</span></div>
+      <div class="meta">${fmtTime(x.at)}${x.by ? ` · by <b>${esc(x.by)}</b>` : ""} · ${x.tasks.length} tasks${took}</div>
+      ${chainHtml(x)}
+      <div class="meta" style="font-family:var(--mono)">${x.id}</div>
+      ${progressHtml(x)}
+      ${r && r.outputs.length ? `<div class="outputs">${r.outputs.map((f) =>
+        `<a href="/api/outputs/${x.id}/${f.split("/").map(encodeURIComponent).join("/")}" target="_blank">📄 ${esc(f)}</a>`).join("")}</div>` : ""}
+      ${r && r.error ? `<div class="error">${esc(r.error)}</div>` : ""}
+      <details data-id="${x.id}" ${open.has(x.id) ? "open" : ""}>
+        <summary>${x.log.length} output log lines</summary>
+        <pre>${esc(x.log.join("\n"))}</pre>
+      </details>
+    </div>`;
+  }).join("");
+}
+
+// One chip per task of the definition: done, active, failed or still to come.
+function chainHtml(x) {
+  const current = x.step ? x.step.step : 0;
+  return `<div class="chain">${x.tasks.map((id, i) => {
+    const n = i + 1;
+    let state = "";
+    if (x.status === "succeeded" || n < current) state = "done";
+    else if (n === current) state = x.status === "failed" ? "failed" : "active";
+    return `<span class="chip ${state}">${n}. ${esc(id)}</span>`;
+  }).join("")}</div>`;
+}
+
+const ICON = { GatherData: "⬇", ExecInContainer: "📦", UploadData: "⬆" };
+function describeTask(t) {
+  if (t.type === "GatherData") {
+    const s = t.source;
+    if (s.type === "fhir_search") return `FHIR ${s.query} from ${s.base_url} (max ${s.max_resources})`;
+    if (s.type === "http_get") return `GET ${s.url}`;
+    if (s.type === "local") return `local data ${s.data_source}/${s.version}/${s.data_path}`;
+  }
+  if (t.type === "ExecInContainer") return `${t.oci_image} ← ${t.inputs.join(", ") || "no inputs"}`;
+  if (t.type === "UploadData") return `PUT ${t.target.base_url} ← ${t.inputs.join(", ")}`;
+  return t.type;
+}
+
+function progressHtml(x) {
+  const p = x.step;
+  if (!p) return "";
+  const done = x.status === "succeeded" || x.status === "failed";
+  // While running, a step counts as half done; finished runs fill the bar.
+  const pct = done ? 100 : ((p.step - 0.5) / p.total_steps) * 100;
+  let eta = "";
+  if (!done) {
+    if (p.eta_seconds == null) eta = "no estimate yet";
+    else {
+      const left = Math.round(p.eta_seconds - (Date.now() - p.at) / 1000);
+      eta = left > 0 ? `~${left} s left` : "finishing…";
+    }
+  }
+  const label = done ? (x.status === "failed" ? `failed at step ${p.step}/${p.total_steps}` : `${p.total_steps}/${p.total_steps} done`)
+                     : `Step ${p.step}/${p.total_steps}: ${esc(p.description)}`;
+  return `<div class="progress"><div class="bar"><div style="width:${pct}%"></div></div>
+    <div class="step"><span>${label}</span><span class="eta">${eta}</span></div></div>`;
+}
+
+function logRow(e) {
+  const ev = e.event;
+  const line = ev.type === "TaskProgress" ? `${ev.step}/${ev.total_steps} ${ev.description ?? ""}`
+             : ev.type === "TaskOutputLog" ? ev.line
+             : ev.type === "TaskResult" ? `${ev.status} ${ev.outputs.join(", ")}`
+             : ev.type === "ExecutionTaskCommand" ? ev.task_name : "";
+  const ref = ev.command_id || e.id;
+  const div = document.createElement("div");
+  div.className = "ev";
+  div.innerHTML = `<time>${fmtTime(e.unix_ms)}</time>
+    <div><span class="type ${esc(ev.type)}">${esc(ev.type)}</span> <div class="line">${esc(line)}</div></div>`;
+  div.onclick = () => {
+    const pre = div.querySelector("pre");
+    if (pre) return pre.remove();
+    div.insertAdjacentHTML("beforeend", `<pre>${esc(JSON.stringify({ id: e.id, event: ev }, null, 2))}</pre>`);
+    const card = $("x-" + ref);
+    if (card) { card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                card.classList.add("hl"); setTimeout(() => card.classList.remove("hl"), 1200); }
+  };
+  return div;
+}
+
+async function poll() {
+  try {
+    const url = "/api/events?limit=1000" + (cursor ? "&after=" + cursor : "");
+    const res = await fetch(url);
+    if (!res.ok) {
+      $("notice").textContent = res.status === 401 ? "Not logged in." : `Event log: ${(await res.json()).error}`;
+      return; // stop polling; reload the page after logging in
+    }
+    const events = await res.json();
+    if (events.length) {
+      const log = $("log");
+      const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      for (const e of events) { apply(e); log.appendChild(logRow(e)); cursor = e.id; }
+      count += events.length;
+      $("count").textContent = `— ${count} events`;
+      renderExecs();
+      if (atBottom) log.scrollTop = log.scrollHeight;
+    }
+  } catch (err) { console.error(err); }
+  setTimeout(poll, events_pending() ? 400 : 1000);
+}
+const events_pending = () => [...execs.values()].some((x) => x.status === "pending" || x.status === "running");
+
+// Who is logged in, and what the ACL lets them do.
+let ME = { auth_enabled: false, can_execute: [] };
+async function loadMe() {
+  const res = await fetch("/api/me");
+  if (res.status === 401) {
+    $("user").innerHTML = `not logged in · <a href="http://127.0.0.1:4180/">log in</a>`;
+    return;
+  }
+  ME = await res.json();
+  if (ME.auth_enabled) {
+    $("user").innerHTML = `👤 ${esc(ME.name || ME.username)} (${esc(ME.username)})` +
+      (ME.logout_url ? `<a href="${esc(ME.logout_url)}">log out</a>` : "");
+  }
+}
+const mayExecute = (task) => !ME.auth_enabled || ME.can_execute.includes(task);
+
+async function loadTasks() {
+  const res = await fetch("/api/tasks");
+  if (!res.ok) { $("tasks").innerHTML = `<div class="empty">${res.status === 401 ? "Not logged in." : "Not allowed to see tasks."}</div>`; return; }
+  const tasks = await res.json();
+  $("tasks").innerHTML = tasks.length ? tasks.map((t) => `<div class="task">
+      <b>${esc(t.name)}</b>
+      <ol class="steps">${t.definition.tasks.map((s) =>
+        `<li title="${esc(s.type)}">${ICON[s.type] || "•"}<div><b>${esc(s.id)}</b> <span>${esc(describeTask(s))}</span></div></li>`).join("")}</ol>
+      <button data-task="${esc(t.name)}" ${mayExecute(t.name) ? "" : "disabled"}>Execute</button>
+      ${mayExecute(t.name) ? "" : `<div class="denied">🔒 the ACL does not allow you to run this</div>`}</div>`).join("")
+    : `<div class="empty">No tasks found.</div>`;
+  for (const b of document.querySelectorAll("button[data-task]")) {
+    b.onclick = async () => {
+      b.disabled = true;
+      const res = await fetch("/api/commands/execute-task", { method: "POST", headers: { "content-type": "application/json" },
+                                                  body: JSON.stringify({ task_name: b.dataset.task }) });
+      $("notice").textContent = res.ok ? "" : `Execute ${b.dataset.task}: ${(await res.json()).error}`;
+      b.disabled = false;
+    };
+  }
+}
+
+loadMe().then(loadTasks);
+poll();
+// Keep ETA countdowns moving between events.
+setInterval(() => { if (events_pending()) renderExecs(); }, 1000);
+</script>
+</body>
+</html>

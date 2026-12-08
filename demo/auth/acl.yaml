@@ -1,0 +1,49 @@
+# Access control for the herald API.
+#
+# Every request carries an access token from Keycloak. The herald verifies it
+# against the issuer below, then allows an action if ANY rule listing that
+# action evaluates to true. Everything else is denied.
+#
+# `when` is a CEL expression (https://cel.dev) over:
+#   claims    the token's claims, e.g. claims.realm_access.roles, claims.groups
+#   action    tasks:read | tasks:execute | events:read | outputs:read
+#   resource  {task: "<task folder>", dataset: "<task id of an output>"}
+#             (empty strings where not relevant)
+# A rule that cannot be evaluated (e.g. a missing claim) counts as false.
+
+token:
+  issuer: http://127.0.0.1:8180/realms/datacastle
+  audience: heralds
+  logout_url: http://127.0.0.1:4180/oauth2/sign_out?rd=http%3A%2F%2F127.0.0.1%3A8180%2Frealms%2Fdatacastle%2Fprotocol%2Fopenid-connect%2Flogout%3Fclient_id%3Dheralds%26post_logout_redirect_uri%3Dhttp%253A%252F%252F127.0.0.1%253A4180%252F
+
+rules:
+  - name: Members see the task catalogue and the event log
+    actions: [tasks:read, events:read]
+    when: >
+      claims.realm_access.roles.exists(r,
+        r in ["heralds-viewer", "heralds-researcher", "heralds-admin"])
+
+  - name: Members may download final results
+    actions: [outputs:read]
+    when: >
+      resource.dataset in ["pdfs", "statistics", "report", "upload"]
+      && claims.realm_access.roles.exists(r,
+           r in ["heralds-viewer", "heralds-researcher", "heralds-admin"])
+
+  - name: Researchers may run fhir2pdf
+    actions: [tasks:execute]
+    when: >
+      resource.task == "fhir2pdf"
+      && "heralds-researcher" in claims.realm_access.roles
+
+  - name: patient-report only for researchers at site Heidelberg
+    actions: [tasks:execute]
+    when: >
+      resource.task == "patient-report"
+      && "heralds-researcher" in claims.realm_access.roles
+      && "/site-heidelberg" in claims.groups
+
+  - name: Admins may do everything, including reading raw gathered data
+    actions: ["*"]
+    when: >
+      "heralds-admin" in claims.realm_access.roles

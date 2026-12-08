@@ -1,0 +1,19 @@
+# Keycloak with the "datacastle" demo realm. DEMO ONLY: fixed secrets,
+# password = username, plain HTTP, dev mode.
+#
+# Logins (password = username):
+#   alice  researcher, site Heidelberg  → may run fhir2pdf and patient-report
+#   carol  researcher, site Frankfurt   → may run fhir2pdf only
+#   bob    viewer                       → may watch, download final results
+#   ada    admin                        → everything, incl. raw gathered data
+#   dave   no roles                     → denied
+# Admin console: http://127.0.0.1:8180/admin  (admin / admin)
+FROM quay.io/keycloak/keycloak:26.8.2
+COPY realm-datacastle.json /opt/keycloak/data/import/realm-datacastle.json
+ENV KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+    KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+    KC_HTTP_PORT=8180 \
+    KC_HOSTNAME=http://127.0.0.1:8180 \
+    KC_HEALTH_ENABLED=true
+EXPOSE 8180
+ENTRYPOINT ["/opt/keycloak/bin/kc.sh", "start-dev", "--import-realm"]

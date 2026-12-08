@@ -1,0 +1,37 @@
+# Patient cohort report:
+#   gather 100 patients from the FHIR store and the report parameters from the
+#   config API, compute statistics, render a PDF report, upload it to the store.
+tasks:
+  - id: patients
+    type: GatherData
+    source:
+      type: fhir_search
+      base_url: http://127.0.0.1:8080/fhir
+      query: Patient?_count=40
+      max_resources: 100
+
+  - id: params
+    type: GatherData
+    source:
+      type: http_get
+      url: http://127.0.0.1:8081/report-params.json
+      file_name: params.json
+
+  - id: statistics
+    type: ExecInContainer
+    oci_image: localhost/datacastle/patient-stats:0.1.0
+    build: containers/patient-stats
+    inputs: [patients, params]
+
+  - id: report
+    type: ExecInContainer
+    oci_image: localhost/datacastle/report-pdf:0.1.0
+    build: containers/report-pdf
+    inputs: [statistics, params]
+
+  - id: upload
+    type: UploadData
+    inputs: [report]
+    target:
+      type: http_put
+      base_url: http://127.0.0.1:8082/reports

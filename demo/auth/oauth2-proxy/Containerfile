@@ -1,0 +1,7 @@
+# oauth2-proxy in front of the herald API, configured for the demo Keycloak.
+# Runs with host networking so it can reach Keycloak (:8180) and the herald
+# (:3000) on 127.0.0.1, under the same URLs the browser uses.
+FROM quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+COPY oauth2-proxy.cfg /etc/oauth2-proxy.cfg
+EXPOSE 4180
+CMD ["--config=/etc/oauth2-proxy.cfg"]

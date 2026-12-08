@@ -1,0 +1,16 @@
+# Keycloak + oauth2-proxy in front of the herald.
+#   :8180  Keycloak (realm "datacastle", admin console admin/admin)
+#   :4180  oauth2-proxy → herald on :3000 (start it with `make serve-auth`)
+name: datacastle-auth
+services:
+  keycloak:
+    build: ./keycloak
+    image: localhost/datacastle/keycloak-demo:latest
+    ports: ["127.0.0.1:8180:8180"]
+
+  oauth2-proxy:
+    build: ./oauth2-proxy
+    image: localhost/datacastle/oauth2-proxy-demo:latest
+    network_mode: host
+    # Exits if Keycloak is not reachable yet at startup; just try again.
+    restart: on-failure

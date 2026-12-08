@@ -1,0 +1,183 @@
+{
+  "realm": "datacastle",
+  "displayName": "DataCastle (demo)",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "heralds-viewer",
+        "description": "See tasks, events and final results"
+      },
+      {
+        "name": "heralds-researcher",
+        "description": "Execute tasks the ACL allows"
+      },
+      {
+        "name": "heralds-admin",
+        "description": "Everything, including raw gathered data"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "site-heidelberg"
+    },
+    {
+      "name": "site-frankfurt"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "heralds",
+      "name": "DataCastle Heralds",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "heralds-demo-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://127.0.0.1:4180/oauth2/callback"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:4180"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:4180/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience heralds",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "heralds",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Heidelberg",
+      "email": "alice@datacastle.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-datacastle",
+        "heralds-researcher"
+      ],
+      "groups": [
+        "/site-heidelberg"
+      ]
+    },
+    {
+      "username": "carol",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Frankfurt",
+      "email": "carol@datacastle.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "carol",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-datacastle",
+        "heralds-researcher"
+      ],
+      "groups": [
+        "/site-frankfurt"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Viewer",
+      "email": "bob@datacastle.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-datacastle",
+        "heralds-viewer"
+      ],
+      "groups": [
+        "/site-heidelberg"
+      ]
+    },
+    {
+      "username": "ada",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "email": "ada@datacastle.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ada",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-datacastle",
+        "heralds-admin"
+      ],
+      "groups": []
+    },
+    {
+      "username": "dave",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dave",
+      "lastName": "Nobody",
+      "email": "dave@datacastle.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dave",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-datacastle"
+      ],
+      "groups": []
+    }
+  ]
+}

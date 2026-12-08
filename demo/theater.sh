@@ -13,7 +13,7 @@ AUTO=${AUTO:-0}
 SPEED=${SPEED:-0.012}
 TASK=demo/tasks/fhir2pdf
 DATA=demo/data
-OUT=demo/output
+OUT=demo/output/theater
 
 # Without a terminal there is no one to press keys: run straight through.
 if [[ ! -t 0 || ! -t 1 ]]; then AUTO=1; SPEED=0; fi
@@ -105,22 +105,23 @@ pause 1
 echo
 show_file "$TASK/TASK-DEFINITION.yaml"
 echo
-narrate "oci_image: which container performs the work."
-narrate "input_data_selections: which data it may see — by name, source, path and version."
-narrate "Note what is missing: no hostnames, no credentials, no network."
+narrate "tasks: run in order, one step each. Every task's id names the dataset it produces."
+narrate "GatherData brings data in; ExecInContainer works on it; UploadData sends results out."
+narrate "Here: gather local patient bundles, then render them in a container."
 pause
 
 # ---------------------------------------------------------------------------
 act II "The Herald learns to read"
-narrate "The Rust side parses the scroll into a TaskDefinition."
-narrate "Unknown keys are refused — a forged scroll is turned away at the gate."
+narrate "The Rust side parses the scroll into an ExecutionTaskDefinition."
+narrate "Unknown keys are refused, and every input must name an earlier task —"
+narrate "a forged scroll is turned away at the gate."
 echo
-show_file src/datamodel.rs 14:43
+show_file src/datamodel.rs 20:32
 pause
 
 # ---------------------------------------------------------------------------
 act III "The Costume — what runs inside"
-narrate "The folder may bring its own Containerfile."
+narrate "An ExecInContainer task may name a build folder with a Containerfile."
 narrate "If it does, the herald builds it and tags it with the oci_image name."
 echo
 show_file "$TASK/Containerfile"
@@ -132,7 +133,7 @@ pause
 
 # ---------------------------------------------------------------------------
 act IV "The Treasury — finding the data"
-narrate "Each input selection is resolved inside the data root:"
+narrate "A local GatherData source is resolved inside the data root:"
 echo
 printf '    %s<data-root>/<data_source>/<version>/<data_path>%s\n' "$CYAN" "$R"
 printf '    %s%s/fhir-demo/v1/patients%s\n\n' "$B" "$DATA" "$R"
@@ -153,8 +154,8 @@ pause
 
 # ---------------------------------------------------------------------------
 act V "The Performance"
-narrate "Now the herald does its work. Watch the podman commands closely:"
-narrate "inputs are mounted read-only, and the container gets --network=none."
+narrate "Now the herald does its work, step by step. Watch the podman commands closely:"
+narrate "input datasets are mounted read-only, and the container gets --network=none."
 pause 1
 echo
 rm -rf "$OUT"
@@ -167,10 +168,10 @@ pause
 act VI "The Reviews"
 narrate "What came out of the castle:"
 echo
-ls -l "$OUT" | tail -n +2 | sed 's/^/    /'
+ls -l "$OUT"/pdfs | tail -n +2 | sed 's/^/    /'
 echo
 if command -v pdftotext >/dev/null; then
-  for pdf in "$OUT"/*.pdf; do
+  for pdf in "$OUT"/pdfs/*.pdf; do
     printf '  %s📄 %s%s\n' "$CYAN" "$(basename "$pdf")" "$R"
     pdftotext -layout "$pdf" - | grep -v '^\s*$' | sed "s/^/    ${GREY}│${R} /"
     echo
@@ -183,18 +184,19 @@ act "" "Curtain Call"
 cat <<EOF
   ${B}What we saw${R}
 
-    ${GOLD}1.${R} A task is a folder: ${CYAN}TASK-DEFINITION.yaml${R} (+ optional ${CYAN}Containerfile${R})
-    ${GOLD}2.${R} The herald parses it strictly into a ${CYAN}TaskDefinition${R}
-    ${GOLD}3.${R} The image is built (or pulled) and tagged as ${CYAN}oci_image${R}
-    ${GOLD}4.${R} Inputs resolve to ${CYAN}<source>/<version>/<path>${R}, mounted ${B}read-only${R}
-    ${GOLD}5.${R} The container runs with ${B}no network${R} and writes only to ${CYAN}/data/output${R}
+    ${GOLD}1.${R} A task is a folder: ${CYAN}TASK-DEFINITION.yaml${R} (+ container build folders)
+    ${GOLD}2.${R} The herald parses it strictly into an ${CYAN}ExecutionTaskDefinition${R}: a list of tasks
+    ${GOLD}3.${R} ${CYAN}GatherData${R} brings data in, ${CYAN}ExecInContainer${R} computes, ${CYAN}UploadData${R} sends out
+    ${GOLD}4.${R} Datasets are mounted ${B}read-only${R}; containers run with ${B}no network${R}
+    ${GOLD}5.${R} Only the herald itself talks to the outside world — visibly, step by step
 
   ${B}Not yet on the playbill${R}
 
     ${GREY}· InputDataSet and OutputDataDefinition are still empty
-    · only local data sources; no distribution across sites yet
+    · tasks run one after another; no distribution across sites yet
     · no signing or approval of task definitions${R}
 
   ${GOLD}${IT}Run it again without the show:  make run-demo${R}
+  ${GOLD}${IT}The bigger play (FHIR → statistics → report → upload):  make services serve${R}
 
 EOF

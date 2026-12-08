@@ -1,0 +1,3 @@
+FROM docker.io/library/python:3.14-slim
+COPY patient_stats.py /app/patient_stats.py
+ENTRYPOINT ["python", "/app/patient_stats.py"]

@@ -2,7 +2,11 @@
 CARGO ?= $(shell rustup default >/dev/null 2>&1 && echo cargo || echo cargo +stable)
 BIN   := target/debug/datacastle-heralds
 
-.PHONY: all build run-demo demo clean
+DB_CONTAINER := datacastle-postgres
+DATABASE_URL ?= postgres://datacastle:datacastle@127.0.0.1:5432/datacastle
+export DATABASE_URL
+
+.PHONY: all build run-demo demo db db-stop services services-stop auth auth-stop serve serve-auth clean
 
 all: build
 
@@ -11,11 +15,64 @@ build:
 
 # Runs the fhir2pdf demo task without the show.
 run-demo: build
-	$(BIN) run demo/tasks/fhir2pdf --data-root demo/data --output demo/output
+	$(BIN) run demo/tasks/fhir2pdf --data-root demo/data --output demo/output/local
 
 # Narrated walkthrough. AUTO=1 advances on its own, SPEED=0 skips typing effects.
 demo: build
 	BIN=$(BIN) demo/theater.sh
+
+# Local PostgreSQL event store in podman (data is lost when the container is removed).
+db:
+	@podman container exists $(DB_CONTAINER) && podman start $(DB_CONTAINER) >/dev/null || \
+	  podman run -d --name $(DB_CONTAINER) \
+	    -e POSTGRES_USER=datacastle -e POSTGRES_PASSWORD=datacastle -e POSTGRES_DB=datacastle \
+	    -p 127.0.0.1:5432:5432 docker.io/library/postgres:18 >/dev/null
+	@until podman exec $(DB_CONTAINER) pg_isready -h 127.0.0.1 -U datacastle -q; do sleep 0.5; done
+	@echo "event store ready: $(DATABASE_URL)"
+
+db-stop:
+	podman rm -f $(DB_CONTAINER)
+
+# External systems for the patient-report task: FHIR server (seeded with
+# 150 synthetic patients), parameter config API and report store.
+COMPOSE ?= podman-compose
+SERVICES := $(CURDIR)/demo/services/compose.yaml
+
+services:
+	$(COMPOSE) -f $(SERVICES) up -d
+	@printf 'waiting for the FHIR server'; \
+	  until curl -sf http://127.0.0.1:8080/health >/dev/null; do printf .; sleep 1; done; echo
+	@python3 -I demo/services/fhir-seed/generate.py 150 \
+	  | curl -sf -X POST -H 'Content-Type: application/fhir+json' --data-binary @- \
+	      http://127.0.0.1:8080/fhir -o /dev/null
+	@echo "FHIR server seeded: $$(curl -sf 'http://127.0.0.1:8080/fhir/Patient?_summary=count' | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])') patients"
+
+services-stop:
+	$(COMPOSE) -f $(SERVICES) down
+
+# Keycloak (:8180, demo logins) and oauth2-proxy (:4180) in front of the herald.
+AUTH := $(CURDIR)/demo/auth/compose.yaml
+
+auth:
+	$(COMPOSE) -f $(AUTH) build
+	$(COMPOSE) -f $(AUTH) up -d keycloak
+	@printf 'waiting for Keycloak'; \
+	  until curl -sf http://127.0.0.1:8180/realms/datacastle/.well-known/openid-configuration >/dev/null; \
+	  do printf .; sleep 1; done; echo
+	$(COMPOSE) -f $(AUTH) up -d oauth2-proxy
+	@echo "log in at http://127.0.0.1:4180 (alice, carol, bob, ada, dave; password = username)"
+
+auth-stop:
+	$(COMPOSE) -f $(AUTH) down
+
+# Web server + worker on http://127.0.0.1:3000
+serve: build db
+	$(BIN) serve
+
+# Same, but with token authentication and the ACL in demo/auth/acl.yaml.
+# Use it through oauth2-proxy: http://127.0.0.1:4180
+serve-auth: build db
+	$(BIN) serve --acl demo/auth/acl.yaml
 
 clean:
 	$(CARGO) clean

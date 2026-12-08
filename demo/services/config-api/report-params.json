@@ -1,0 +1,13 @@
+{
+  "report_title": "Patient Cohort Overview",
+  "institution": "DataCastle Demo Site",
+  "reference_date": "2026-12-08",
+  "min_cell_size": 5,
+  "age_groups": [
+    { "label": "0–17",  "min": 0,  "max": 17 },
+    { "label": "18–39", "min": 18, "max": 39 },
+    { "label": "40–64", "min": 40, "max": 64 },
+    { "label": "65–79", "min": 65, "max": 79 },
+    { "label": "80+",   "min": 80, "max": 200 }
+  ]
+}

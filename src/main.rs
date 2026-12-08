@@ -3,6 +3,7 @@ mod datamodel;
 mod events;
 mod executor;
 mod server;
+mod sessions;
 mod store;
 mod worker;
 
@@ -52,6 +53,38 @@ enum Cmd {
     },
 }
 
+/// Runs an agent session in the foreground: one message per line from stdin.
+async fn chat_in_terminal(spec: &events::SessionSpec, session_id: uuid::Uuid) -> anyhow::Result<()> {
+    eprintln!("\nagent session {session_id}: type a message per line, end with \"bye\" or Ctrl-D\n");
+    let (in_tx, mut in_rx) = tokio::sync::mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines() {
+            let Ok(text) = line else { break };
+            if !text.trim().is_empty() {
+                let _ = in_tx.send(sessions::SessionInput::Message { text, author: None });
+            }
+        }
+        let _ = in_tx.send(sessions::SessionInput::End);
+    });
+    let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+    let printer = tokio::spawn(async move {
+        while let Some(out) = out_rx.recv().await {
+            match out {
+                sessions::SessionOutput::Agent(text) => {
+                    eprintln!("agent ›\n{}\n", text.lines().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n"))
+                }
+                sessions::SessionOutput::Log(line) => eprintln!("      {line}"),
+            }
+        }
+    });
+    let resumed = spec.session_dir.join("history.jsonl").exists();
+    let reason = sessions::run_once(spec, &session_id.to_string(), resumed, vec![], &mut in_rx, &out_tx).await?;
+    drop(out_tx);
+    printer.await?;
+    eprintln!("session stopped: {reason}");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
@@ -83,21 +116,27 @@ async fn main() -> anyhow::Result<()> {
             let task = ExecutionTaskDefinition::load_from_dir(&task_dir)?;
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
             let printer = tokio::spawn(async move {
+                let mut sessions = Vec::new();
                 while let Some(update) = rx.recv().await {
                     match update {
                         executor::Update::Step { step, total_steps, task_id, description } => {
                             eprintln!("[{step}/{total_steps}] {task_id}: {description}")
                         }
                         executor::Update::Log { line, .. } => eprintln!("      {line}"),
+                        executor::Update::SessionCreated { spec, .. } => sessions.push(spec),
                     }
                 }
+                sessions
             });
-            let run_id = uuid::Uuid::now_v7().to_string();
-            let outcome = Executor::new(data_root).run(&run_id, &task_dir, &task, &output, &tx).await;
+            let run_id = uuid::Uuid::now_v7();
+            let outcome = Executor::new(data_root).run(&run_id.to_string(), &task_dir, &task, &output, &tx).await;
             drop(tx);
-            printer.await?;
+            let sessions = printer.await?;
             let outputs = outcome?;
             eprintln!("done, {} file(s) in {}", outputs.len(), output.display());
+            for spec in sessions {
+                chat_in_terminal(&spec, run_id).await?;
+            }
         }
     }
     Ok(())

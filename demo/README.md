@@ -26,6 +26,7 @@ Every task writes a dataset named by its `id`; later tasks name it in `inputs`.
 |-------------------|--------------------------------------------------------------|---------|
 | `GatherData`      | `local` data root, `fhir_search` (follows paging), `http_get` | herald  |
 | `ExecInContainer` | podman; inputs at `/data/input/<id>` (read-only), results to `/data/output` | none |
+| `AgentChat`       | podman, interactive: users chat with an agent in the container | none |
 | `UploadData`      | `http_put` of every input file, writes `uploads.json` receipt | herald  |
 
 - **fhir2pdf**: local patient bundles → one PDF per patient.
@@ -39,6 +40,34 @@ Every task writes a dataset named by its `id`; later tasks name it in `inputs`.
 
   Uploaded reports: http://127.0.0.1:8082/reports/
 
+- **data-chat**: 100 patients from the FHIR server → chat with **Eliza**, a
+  pretend data agent (styled like a coding agent) that answers aggregate
+  questions about the data and refuses to talk about individuals. Say `bye`
+  to end the chat; the transcript is saved as `chat/transcript.md`.
+
+### Agent sessions
+
+An `AgentChat` task only **sets up a session**: it builds the agent image and
+creates a session folder, and the run finishes. The session then lives on in
+the background, like a coding-agent session:
+
+- the herald starts the agent's container (no network, inputs read-only,
+  session folder read-write at `/data/session`);
+- each message is first stored as a `UserChatMessage` event, then written to the
+  agent's stdin (`{"type": "user", "text": …}`); every `{"type": "agent", …}`
+  line it prints becomes an `AgentChatMessage` event;
+- after `idle_timeout_seconds` without messages, or when the agent exits ("bye"),
+  the container stops and the session is **paused** (`AgentSessionStopped`);
+- the next message, or **Resume** (`POST /api/commands/{id}/sessions/{sid}/resume`),
+  starts a new container on the same session folder (`AgentSessionStarted`,
+  `resumed: true`). Eliza keeps `history.jsonl` there and remembers.
+
+If the herald restarts, running sessions are recorded as stopped ("herald
+restarted"), and messages that arrived while a session was paused are delivered
+when it resumes. In the terminal the session runs in the foreground:
+
+    cargo run -- run demo/tasks/data-chat --data-root demo/data --output demo/output/chat
+
 ## Login and access control
 
     make auth         # Keycloak :8180 + oauth2-proxy :4180 (demo/auth/)
@@ -49,8 +78,8 @@ Logins (password = username):
 
 | user  | role                         | may                                             |
 |-------|------------------------------|-------------------------------------------------|
-| alice | researcher, site Heidelberg  | run fhir2pdf and patient-report                 |
-| carol | researcher, site Frankfurt   | run fhir2pdf only                               |
+| alice | researcher, site Heidelberg  | run fhir2pdf, data-chat and patient-report      |
+| carol | researcher, site Frankfurt   | run fhir2pdf and data-chat                      |
 | bob   | viewer                       | watch, download final results (not raw data)    |
 | ada   | admin                        | everything, including raw gathered data         |
 | dave  | none                         | nothing                                         |
@@ -58,9 +87,10 @@ Logins (password = username):
 oauth2-proxy handles the login and passes the access token on. The herald
 checks the token's signature against Keycloak itself, so going around the
 proxy to :3000 does not help. Then it evaluates `demo/auth/acl.yaml`: each rule
-lists actions (`tasks:read`, `tasks:execute`, `events:read`, `outputs:read`)
-and a [CEL](https://cel.dev) expression over `claims`, `action` and
-`resource`. Who started a task is recorded in its `ExecutionTaskCommand`.
+lists actions (`tasks:read`, `tasks:execute`, `events:read`, `outputs:read`,
+`chat:write`) and a [CEL](https://cel.dev) expression over `claims`, `action`
+and `resource`. Only whoever started an execution may chat with its agent
+(`resource.requested_by == claims.sub`). Who started a task is recorded in its `ExecutionTaskCommand`.
 
 API access with a token:
 
@@ -68,6 +98,17 @@ API access with a token:
       -d client_secret=heralds-demo-secret -d username=alice -d password=alice \
       http://127.0.0.1:8180/realms/datacastle/protocol/openid-connect/token | jq -r .access_token)
     curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4180/api/me
+
+## Guided tour in the browser
+
+A visible Chromium plays through every use case with captions: logging in
+through Keycloak as carol, alice and bob, the PDF task, the cohort report
+pipeline, the chat with the assistant, the access rules saying no, and the
+activity log with the recorded claims.
+
+    sudo apt-get install python3-selenium chromium-driver   # once
+    make services auth serve-auth                           # the stack
+    make browser-demo                                       # SPEED=0.5 faster, STEP=1 wait for Enter
 
 ## Direct (no database)
 

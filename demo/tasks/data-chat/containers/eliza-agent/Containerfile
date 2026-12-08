@@ -1,0 +1,3 @@
+FROM docker.io/library/python:3.14-slim
+COPY eliza_agent.py /app/eliza_agent.py
+ENTRYPOINT ["python", "-u", "/app/eliza_agent.py"]

@@ -6,7 +6,7 @@ DB_CONTAINER := datacastle-postgres
 DATABASE_URL ?= postgres://datacastle:datacastle@127.0.0.1:5432/datacastle
 export DATABASE_URL
 
-.PHONY: all build run-demo demo db db-stop services services-stop auth auth-stop serve serve-auth clean
+.PHONY: all build run-demo demo browser-demo download-logos db db-stop services services-stop auth auth-stop serve serve-auth clean
 
 all: build
 
@@ -20,6 +20,21 @@ run-demo: build
 # Narrated walkthrough. AUTO=1 advances on its own, SPEED=0 skips typing effects.
 demo: build
 	BIN=$(BIN) demo/theater.sh
+
+# Guided tour in a visible Chromium (needs: apt-get install python3-selenium chromium-driver,
+# and the stack: make services auth serve-auth). SPEED=0.5 is faster, STEP=1 waits for Enter.
+browser-demo:
+	python3 demo/browser-theater.py --speed $(or $(SPEED),1) $(if $(STEP),--step)
+
+# Logos for the pitch title slide, fetched from the institutions' websites.
+# They are not ours to redistribute, so they stay out of git (see .gitignore).
+LOGOS := pitch/logos
+download-logos:
+	mkdir -p $(LOGOS)
+	curl -fsSL -o $(LOGOS)/idmkd.svg      https://idmcd.de/idmcd-logo-en.svg
+	curl -fsSL -o $(LOGOS)/goethe-uni.svg https://idmcd.de/GU-Logo.svg
+	curl -fsSL -o $(LOGOS)/umm.svg        https://www.umm.de/fileadmin/layouts/common/imgs/logos/logo_umm.svg
+	@file $(LOGOS)/*
 
 # Local PostgreSQL event store in podman (data is lost when the container is removed).
 db:

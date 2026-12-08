@@ -70,6 +70,11 @@ impl EventStore {
         Ok(id)
     }
 
+    /// One event by id.
+    pub async fn get(&self, id: Uuid) -> anyhow::Result<Option<event::Model>> {
+        Ok(event::Entity::find_by_id(id).one(&self.db).await?)
+    }
+
     /// Events in append order, starting after `after` (exclusive).
     pub async fn list_after(&self, after: Option<Uuid>, limit: u64) -> anyhow::Result<Vec<event::Model>> {
         let mut query = event::Entity::find().order_by_asc(event::Column::Id).limit(limit);

@@ -6,277 +6,609 @@
 <title>DataCastle Heralds</title>
 <style>
   :root {
-    --bg: #f6f5f2; --panel: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
-    --cmd: #3b5bdb; --prog: #868e96; --ok: #2b8a3e; --fail: #c92a2a; --run: #e67700;
+    --bg: #f4f3ef; --panel: #ffffff; --ink: #1c1c1f; --muted: #6a6a72; --line: #e4e1da; --soft: #f7f6f3;
+    --brand: #3b4fd8; --brand-ink: #ffffff; --ok: #2b8a3e; --fail: #c92a2a; --run: #d9730d; --wait: #7048e8;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #151517; --panel: #1e1e21; --ink: #ececef; --muted: #9a9aa2; --line: #2e2e33;
-            --cmd: #748ffc; --prog: #868e96; --ok: #51cf66; --fail: #ff6b6b; --run: #ffa94d; }
+    :root { --bg: #131316; --panel: #1c1c20; --ink: #ececf0; --muted: #9b9ba6; --line: #2c2c33; --soft: #232328;
+            --brand: #7b8cff; --brand-ink: #10111a; --ok: #51cf66; --fail: #ff6b6b; --run: #ffa94d; --wait: #b197fc;
+            --shadow: none; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
-  header h1 { font-size: 17px; margin: 0; }
-  header span { color: var(--muted); }
-  #user { margin-left: auto; color: var(--ink); }
-  #user a { color: var(--cmd); margin-left: 8px; }
-  button:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; filter: none; }
-  .notice { margin: 16px 20px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--fail); color: var(--fail); }
-  .notice:empty { display: none; }
-  .denied { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  main { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 52px); }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
-  section > h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  section > h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; }
-  .scroll { overflow: auto; padding: 10px 14px; flex: 1; }
-  .task { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .task:last-child { border: 0; }
-  .task b { display: block; }
-  .task code { font: 12px var(--mono); color: var(--muted); word-break: break-all; }
-  button { margin-top: 8px; font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--cmd); background: var(--cmd); color: #fff; cursor: pointer; }
-  button:hover { filter: brightness(1.1); }
-  .exec { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
-  .exec.hl { outline: 2px solid var(--cmd); }
-  .exec-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-  .status { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; color: #fff; }
-  .status.pending { background: var(--prog); } .status.running { background: var(--run); }
-  .status.succeeded { background: var(--ok); } .status.failed { background: var(--fail); }
-  .meta { color: var(--muted); font-size: 12px; }
-  details { margin-top: 6px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 12px; }
-  pre { font: 12px/1.4 var(--mono); background: var(--bg); padding: 8px; border-radius: 6px; overflow: auto; max-height: 240px; margin: 6px 0 0; white-space: pre-wrap; }
-  .outputs a { margin-right: 10px; }
-  .chain { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-  .chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  .chip.done { border-color: var(--ok); color: var(--ok); }
-  .chip.active { border-color: var(--run); background: var(--run); color: #fff; }
-  .chip.failed { border-color: var(--fail); background: var(--fail); color: #fff; }
-  .steps { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
-  .steps li { padding: 2px 0; display: grid; grid-template-columns: 18px 1fr; }
-  .steps li span { color: var(--muted); word-break: break-all; }
-  .progress { margin-top: 8px; }
-  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .bar > div { height: 100%; background: var(--run); transition: width .4s; }
-  .exec.succeeded .bar > div { background: var(--ok); } .exec.failed .bar > div { background: var(--fail); }
-  .step { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-top: 4px; }
-  .step .eta { color: var(--muted); white-space: nowrap; }
-  .error { color: var(--fail); font-family: var(--mono); font-size: 12px; }
-  .ev { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 12px; }
-  .ev:hover { background: var(--bg); }
-  .ev time { color: var(--muted); font-family: var(--mono); }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  a { color: var(--brand); }
+  button { font: inherit; cursor: pointer; }
+
+  /* top bar */
+  .top { height: 60px; display: flex; align-items: center; gap: 16px; padding: 0 24px;
+         background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+  .brand small { font-weight: 400; color: var(--muted); font-size: 14px; }
+  .spacer { flex: 1; }
+  .user { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: var(--brand-ink);
+            display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .user .who { line-height: 1.2; }
+  .user .who b { display: block; font-size: 14px; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 99px; background: var(--soft);
+           border: 1px solid var(--line); color: var(--muted); margin-right: 3px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .count { background: var(--brand); color: var(--brand-ink); border-radius: 99px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+
+  /* layout */
+  main { display: grid; grid-template-columns: minmax(320px, 400px) 1fr; gap: 24px; padding: 24px; max-width: 1500px; margin: 0 auto; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+
+  /* task catalogue */
+  .task { padding: 18px; margin-bottom: 14px; }
+  .task h3 { margin: 0 0 4px; font-size: 17px; }
+  .task p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .steps { list-style: none; margin: 0 0 14px; padding: 0; font-size: 13px; }
+  .steps li { display: grid; grid-template-columns: 24px 1fr; padding: 3px 0; color: var(--ink); }
+  .task .locked { font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 8px; padding: 8px 10px; }
+
+  /* runs */
+  .run { padding: 18px 20px; margin-bottom: 16px; transition: outline-color .3s; outline: 3px solid transparent; }
+  .run.flash { outline-color: var(--brand); }
+  .run-head { display: flex; align-items: baseline; gap: 10px; }
+  .run-head h3 { margin: 0; font-size: 17px; }
+  .run-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; color: #fff; margin-left: auto; white-space: nowrap; }
+  .pill.pending { background: var(--muted); } .pill.running { background: var(--run); }
+  .pill.waiting { background: var(--wait); } .pill.succeeded { background: var(--ok); } .pill.failed { background: var(--fail); }
+
+  .stepper { display: flex; margin: 16px 0 6px; }
+  .st { flex: 1; text-align: center; position: relative; font-size: 12px; color: var(--muted); padding: 0 4px; }
+  .st::before { content: ""; position: absolute; top: 14px; left: -50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+  .st:first-child::before { display: none; }
+  .st .dot { position: relative; z-index: 1; width: 30px; height: 30px; border-radius: 50%; margin: 0 auto 4px;
+             display: grid; place-items: center; background: var(--soft); border: 2px solid var(--line); font-size: 14px; }
+  .st.done .dot { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, var(--panel)); }
+  .st.done::before, .st.active::before, .st.failed::before { background: var(--ok); }
+  .st.active .dot { border-color: var(--run); animation: pulse 1.4s infinite; }
+  .st.active.waiting .dot { border-color: var(--wait); }
+  .st.failed .dot { border-color: var(--fail); background: color-mix(in srgb, var(--fail) 15%, var(--panel)); }
+  .st.active, .st.failed { color: var(--ink); font-weight: 600; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--run) 20%, transparent); } }
+
+  .now { display: flex; gap: 12px; align-items: baseline; font-size: 14px; margin-top: 8px; }
+  .now .eta { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--run); transition: width .5s; }
+  .run.succeeded .bar > div { background: var(--ok); } .run.failed .bar > div { background: var(--fail); }
+
+  .section { margin-top: 16px; }
+  .section h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .files { display: flex; flex-wrap: wrap; gap: 8px; }
+  .file { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+          background: var(--soft); color: var(--ink); text-decoration: none; font-size: 13px; }
+  .file:hover { border-color: var(--brand); }
+  .file small { color: var(--muted); }
+  .problem { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--fail) 10%, var(--panel));
+             border: 1px solid color-mix(in srgb, var(--fail) 40%, var(--panel)); font-size: 14px; }
+  .problem code { font-family: var(--mono); font-size: 12px; display: block; margin-top: 4px; color: var(--muted); word-break: break-word; }
+  details.tech { margin-top: 12px; }
+  details.tech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { font: 12px/1.45 var(--mono); background: var(--soft); padding: 10px; border-radius: 8px; overflow: auto;
+        max-height: 280px; margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; }
+
+  /* chat */
+  .chat { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .chat-head { padding: 8px 14px; font-size: 13px; color: var(--muted); background: var(--soft); border-bottom: 1px solid var(--line); }
+  .msgs { max-height: 440px; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 14px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: var(--brand); color: var(--brand-ink); border-bottom-right-radius: 4px; }
+  .msg.agent { align-self: flex-start; background: var(--soft); border-bottom-left-radius: 4px; }
+  .msg .who { display: block; font-size: 11px; opacity: .7; margin-bottom: 2px; }
+  .msg .tool { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .msg .tool b { color: var(--run); }
+  .msg code { font-family: var(--mono); font-size: 12px; }
+  .chat form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  .chat input { flex: 1; font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+                background: var(--panel); color: var(--ink); }
+  .chat input:focus { outline: 2px solid var(--brand); border-color: transparent; }
+  .chat .closed { padding: 10px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+  .chat-head { display: flex; align-items: center; gap: 10px; }
+  .chat-head .grow { flex: 1; }
+  .sess { font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); }
+  .sess.running { color: var(--ok); border-color: var(--ok); }
+  .sess.starting { color: var(--run); border-color: var(--run); }
+  .sess.suspended { color: var(--muted); }
+  .chat-head a { font-size: 12px; }
+  .chat-head .btn { padding: 2px 10px; font-size: 12px; }
+  .sys { align-self: center; font-size: 12px; color: var(--muted); padding: 2px 10px; border-radius: 99px; background: var(--soft); }
+
+  /* activity log drawer */
+  .drawer { position: fixed; top: 60px; right: 0; bottom: 0; width: min(560px, 92vw); background: var(--panel);
+            border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.08); transform: translateX(100%);
+            transition: transform .25s ease; display: flex; flex-direction: column; z-index: 4; }
+  .drawer.open { transform: none; }
+  .drawer header { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .drawer header h3 { margin: 0 0 4px; font-size: 16px; }
+  .drawer header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .events { overflow: auto; flex: 1; padding: 6px 10px; }
+  .ev { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .ev:hover { background: var(--soft); }
+  .ev time { color: var(--muted); font-family: var(--mono); font-size: 12px; }
   .ev .type { font-weight: 600; }
-  .ev .type.ExecutionTaskCommand { color: var(--cmd); } .ev .type.TaskProgress { color: var(--run); }
-  .ev .type.TaskOutputLog { color: var(--prog); font-weight: normal; }
-  .ev .type.TaskResult { color: var(--ok); }
-  .ev .line { font-family: var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ev pre { grid-column: 1 / -1; }
-  .empty { color: var(--muted); padding: 10px 0; }
+  .ev > div { min-width: 0; }
+  .ev .line { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .events { overflow-x: hidden; }
+  .ev pre { grid-column: 1 / -1; max-height: 420px; }
+  .t-ExecutionTaskCommand { color: var(--brand); } .t-TaskProgress { color: var(--run); }
+  .t-TaskOutputLog { color: var(--muted); font-weight: 400 !important; } .t-TaskResult { color: var(--ok); }
+  .t-UserChatMessage, .t-AgentChatMessage { color: var(--wait); }
+  .t-AgentSessionCreated, .t-AgentSessionStarted, .t-AgentSessionStopped, .t-AgentSessionResumeRequested { color: var(--ok); }
+
+  /* viewer, toast, empty states */
+  .viewer { position: fixed; inset: 0; background: rgba(10,10,20,.55); display: none; place-items: center; z-index: 20; }
+  .viewer.open { display: grid; }
+  .viewer .box { width: min(1000px, 94vw); height: 88vh; display: flex; flex-direction: column; background: var(--panel);
+                 border-radius: 12px; overflow: hidden; }
+  .viewer .bar2 { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .viewer iframe, .viewer pre { flex: 1; border: 0; width: 100%; margin: 0; max-height: none; border-radius: 0; }
+  .toast { position: fixed; left: 24px; bottom: 24px; max-width: 520px; padding: 12px 16px; border-radius: 10px;
+           background: var(--ink); color: var(--bg); box-shadow: var(--shadow); opacity: 0; transform: translateY(10px);
+           transition: all .25s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+  .empty { color: var(--muted); padding: 28px; text-align: center; }
+  .gate { max-width: 520px; margin: 12vh auto; padding: 32px; text-align: center; }
+  .gate h2 { font-size: 22px; text-transform: none; letter-spacing: 0; color: var(--ink); }
 </style>
 </head>
 <body>
-<header>
-  <h1>🏰 DataCastle Heralds</h1>
-  <span>every change is an event — the executions are just a view of the log</span>
-  <div id="user"></div>
-</header>
-<div class="notice" id="notice"></div>
-<main>
+<div class="top">
+  <div class="brand">🏰 DataCastle <small>Heralds</small></div>
+  <div class="spacer"></div>
+  <div class="user" id="user"></div>
+  <button class="btn" id="audit-toggle" title="Every change is recorded as an event">📜 Activity log <span class="count" id="count">0</span></button>
+</div>
+
+<main id="app">
   <section>
-    <h2>Tasks</h2>
-    <div class="scroll" id="tasks"><div class="empty">loading…</div></div>
+    <h2>Start a task</h2>
+    <div id="tasks"><div class="empty">Loading…</div></div>
   </section>
   <section>
-    <h2>Executions <small>— derived from the events</small></h2>
-    <div class="scroll" id="execs"><div class="empty">No executions yet. Start a task.</div></div>
-  </section>
-  <section>
-    <h2>Event log <small id="count"></small></h2>
-    <div class="scroll" id="log"></div>
+    <h2>Runs</h2>
+    <div id="runs"><div class="empty">No runs yet. Start a task on the left.</div></div>
   </section>
 </main>
+
+<aside class="drawer" id="audit">
+  <header>
+    <h3>📜 Activity log</h3>
+    <p>Every request, step, message and result is stored as an event. The runs you see are computed from this log only. Click an event to see what was recorded.</p>
+  </header>
+  <div class="events" id="events"></div>
+</aside>
+
+<div class="viewer" id="viewer">
+  <div class="box">
+    <div class="bar2"><b id="viewer-title"></b><div class="spacer"></div><button class="btn" id="viewer-close">Close</button></div>
+    <div id="viewer-body" style="flex:1;display:flex"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour12: false }) : "";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const time = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "";
+const host = (url) => { try { return new URL(url).host; } catch { return url; } };
+const words = (s) => s.replace(/[-_]/g, " ");
 
-let cursor = null;
-let count = 0;
-const execs = new Map(); // command id -> { id, task, at, status, step, log[], result }
-
-// Fold one event into the executions view. This is the whole projection.
-function apply(e) {
-  const ev = e.event;
-  if (ev.type === "ExecutionTaskCommand") {
-    execs.set(e.id, { id: e.id, task: ev.task_name, tasks: ev.definition.tasks.map((t) => t.id), by: ev.requested_by?.username, at: e.unix_ms,
-                      status: "pending", step: null, log: [], result: null });
-  } else if (ev.type === "TaskProgress") {
-    const x = execs.get(ev.command_id);
-    if (x && ev.step != null) { x.status = "running"; x.step = { ...ev, at: e.unix_ms }; }
-  } else if (ev.type === "TaskOutputLog") {
-    const x = execs.get(ev.command_id);
-    if (x) { x.log.push(`[${ev.task_id} ${ev.stage}] ${ev.line}`); }
-  } else if (ev.type === "TaskResult") {
-    const x = execs.get(ev.command_id);
-    if (x) { x.status = ev.status; x.result = ev; x.doneAt = e.unix_ms; }
-  }
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 4200);
 }
 
-function renderExecs() {
-  if (!execs.size) return;
-  const open = new Set([...document.querySelectorAll("#execs details[open]")].map((d) => d.dataset.id));
-  $("execs").innerHTML = [...execs.values()].reverse().map((x) => {
-    const r = x.result;
-    const took = x.doneAt ? ` · took ${((x.doneAt - x.at) / 1000).toFixed(1)} s` : "";
-    return `<div class="exec ${x.status}" id="x-${x.id}">
-      <div class="exec-head"><b>${esc(x.task)}</b><span class="status ${x.status}">${x.status}</span></div>
-      <div class="meta">${fmtTime(x.at)}${x.by ? ` · by <b>${esc(x.by)}</b>` : ""} · ${x.tasks.length} tasks${took}</div>
-      ${chainHtml(x)}
-      <div class="meta" style="font-family:var(--mono)">${x.id}</div>
-      ${progressHtml(x)}
-      ${r && r.outputs.length ? `<div class="outputs">${r.outputs.map((f) =>
-        `<a href="/api/outputs/${x.id}/${f.split("/").map(encodeURIComponent).join("/")}" target="_blank">📄 ${esc(f)}</a>`).join("")}</div>` : ""}
-      ${r && r.error ? `<div class="error">${esc(r.error)}</div>` : ""}
-      <details data-id="${x.id}" ${open.has(x.id) ? "open" : ""}>
-        <summary>${x.log.length} output log lines</summary>
-        <pre>${esc(x.log.join("\n"))}</pre>
-      </details>
-    </div>`;
-  }).join("");
-}
+// --- describing tasks in plain words ------------------------------------------------
 
-// One chip per task of the definition: done, active, failed or still to come.
-function chainHtml(x) {
-  const current = x.step ? x.step.step : 0;
-  return `<div class="chain">${x.tasks.map((id, i) => {
-    const n = i + 1;
-    let state = "";
-    if (x.status === "succeeded" || n < current) state = "done";
-    else if (n === current) state = x.status === "failed" ? "failed" : "active";
-    return `<span class="chip ${state}">${n}. ${esc(id)}</span>`;
-  }).join("")}</div>`;
-}
-
-const ICON = { GatherData: "⬇", ExecInContainer: "📦", UploadData: "⬆" };
-function describeTask(t) {
+const ICON = { GatherData: "📥", ExecInContainer: "🧮", AgentChat: "💬", UploadData: "📤" };
+function stepLabel(t) {
   if (t.type === "GatherData") {
     const s = t.source;
-    if (s.type === "fhir_search") return `FHIR ${s.query} from ${s.base_url} (max ${s.max_resources})`;
-    if (s.type === "http_get") return `GET ${s.url}`;
-    if (s.type === "local") return `local data ${s.data_source}/${s.version}/${s.data_path}`;
+    if (s.type === "fhir_search") return `Collect up to ${s.max_resources} ${s.query.split("?")[0].toLowerCase()} records from the FHIR server`;
+    if (s.type === "http_get") return `Fetch ${s.file_name} from ${host(s.url)}`;
+    if (s.type === "local") return `Use the local dataset “${s.data_source}” (${s.version})`;
   }
-  if (t.type === "ExecInContainer") return `${t.oci_image} ← ${t.inputs.join(", ") || "no inputs"}`;
-  if (t.type === "UploadData") return `PUT ${t.target.base_url} ← ${t.inputs.join(", ")}`;
+  if (t.type === "ExecInContainer") return `Compute ${words(t.id)} offline`;
+  if (t.type === "AgentChat") return "Start an assistant session next to the data (offline, can be paused and resumed)";
+  if (t.type === "UploadData") return `Upload ${t.inputs.map(words).join(", ")} to ${host(t.target.base_url)}`;
   return t.type;
 }
 
-function progressHtml(x) {
-  const p = x.step;
-  if (!p) return "";
-  const done = x.status === "succeeded" || x.status === "failed";
-  // While running, a step counts as half done; finished runs fill the bar.
-  const pct = done ? 100 : ((p.step - 0.5) / p.total_steps) * 100;
-  let eta = "";
-  if (!done) {
-    if (p.eta_seconds == null) eta = "no estimate yet";
-    else {
-      const left = Math.round(p.eta_seconds - (Date.now() - p.at) / 1000);
-      eta = left > 0 ? `~${left} s left` : "finishing…";
-    }
+// --- who am I -------------------------------------------------------------------
+
+let ME = { auth_enabled: false, can_execute: [], roles: [], groups: [] };
+async function loadMe() {
+  const res = await fetch("/api/me");
+  if (res.status === 401) { gate("You are not logged in", `<a class="btn primary" href="http://127.0.0.1:4180/">Log in</a>`); return false; }
+  ME = await res.json();
+  if (!ME.auth_enabled) return true;
+  const initials = (ME.name || ME.username || "?").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const roles = ME.roles.filter((r) => r.startsWith("heralds-")).map((r) => `<span class="badge">${esc(r.replace("heralds-", ""))}</span>`);
+  const sites = ME.groups.map((g) => `<span class="badge">${esc(g.replace(/^\/(site-)?/, ""))}</span>`);
+  $("user").innerHTML = `<div class="avatar">${esc(initials)}</div>
+    <div class="who"><b>${esc(ME.name || ME.username)}</b>${roles.join("")}${sites.join("")}${roles.length ? "" : `<span class="badge">no role</span>`}</div>
+    ${ME.logout_url ? `<a class="btn" id="logout" href="${esc(ME.logout_url)}">Log out</a>` : ""}`;
+  if (!ME.can_read_events && !ME.can_read_tasks) {
+    gate("No access yet", "Your account has no role for DataCastle Heralds. Please ask an administrator for access.");
+    return false;
   }
-  const label = done ? (x.status === "failed" ? `failed at step ${p.step}/${p.total_steps}` : `${p.total_steps}/${p.total_steps} done`)
-                     : `Step ${p.step}/${p.total_steps}: ${esc(p.description)}`;
-  return `<div class="progress"><div class="bar"><div style="width:${pct}%"></div></div>
-    <div class="step"><span>${label}</span><span class="eta">${eta}</span></div></div>`;
+  return true;
+}
+const mayExecute = (task) => !ME.auth_enabled || ME.can_execute.includes(task);
+
+function gate(title, body) {
+  $("app").outerHTML = `<div class="card gate" id="gate"><h2>${esc(title)}</h2><p>${body}</p></div>`;
+  $("audit-toggle").style.display = "none";
 }
 
-function logRow(e) {
+// --- task catalogue ---------------------------------------------------------------
+
+const TASKS = new Map();
+async function loadTasks() {
+  const res = await fetch("/api/tasks");
+  if (!res.ok) { $("tasks").innerHTML = `<div class="empty">You may not see the task catalogue.</div>`; return; }
+  for (const t of await res.json()) TASKS.set(t.name, t);
+  $("tasks").innerHTML = [...TASKS.values()].map((t) => {
+    const d = t.definition;
+    const allowed = mayExecute(t.name);
+    return `<div class="card task" data-task="${esc(t.name)}">
+      <h3>${esc(d.title || t.name)}</h3>
+      ${d.description ? `<p>${esc(d.description)}</p>` : ""}
+      <ol class="steps">${d.tasks.map((s) => `<li><span>${ICON[s.type] || "•"}</span><span>${esc(stepLabel(s))}</span></li>`).join("")}</ol>
+      ${allowed ? `<button class="btn primary" id="run-${esc(t.name)}" data-run-task="${esc(t.name)}">▶ Start</button>`
+                : `<div class="locked" id="locked-${esc(t.name)}">🔒 Your role does not allow you to start this task.</div>`}
+    </div>`;
+  }).join("") || `<div class="empty">No tasks available.</div>`;
+}
+
+document.addEventListener("click", async (evt) => {
+  const b = evt.target.closest("[data-run-task]");
+  if (!b) return;
+  b.disabled = true;
+  const res = await fetch("/api/commands/execute-task", { method: "POST", headers: { "content-type": "application/json" },
+                                                      body: JSON.stringify({ task_name: b.dataset.runTask }) });
+  b.disabled = false;
+  if (!res.ok) { toast(`Could not start: ${(await res.json()).error}`); return; }
+  const { command_id } = await res.json();
+  flashWhenThere(command_id);
+});
+
+// --- runs: a projection of the event log ------------------------------------------
+
+const runs = new Map();
+
+function apply(e) {
   const ev = e.event;
-  const line = ev.type === "TaskProgress" ? `${ev.step}/${ev.total_steps} ${ev.description ?? ""}`
-             : ev.type === "TaskOutputLog" ? ev.line
-             : ev.type === "TaskResult" ? `${ev.status} ${ev.outputs.join(", ")}`
-             : ev.type === "ExecutionTaskCommand" ? ev.task_name : "";
-  const ref = ev.command_id || e.id;
+  const x = runs.get(ev.command_id);
+  switch (ev.type) {
+    case "ExecutionTaskCommand":
+      runs.set(e.id, { id: e.id, name: ev.task_name, def: ev.definition, by: ev.requested_by,
+        at: e.unix_ms, status: "pending", step: null, log: [], chat: [], result: null,
+        chatTask: ev.definition.tasks.find((t) => t.type === "AgentChat")?.id });
+      break;
+    case "TaskProgress": if (x && ev.step != null) { x.status = "running"; x.step = { ...ev, at: e.unix_ms }; } break;
+    case "TaskOutputLog": if (x) x.log.push(`[${ev.task_id}] ${ev.line}`); break;
+    case "UserChatMessage":
+      if (!x) break;
+      x.chat.push({ role: "user", who: ev.author?.username || "you", text: ev.text });
+      if (x.session?.status === "suspended") x.session.status = "starting"; // a message resumes the session
+      break;
+    case "AgentChatMessage": if (x) x.chat.push({ role: "agent", who: "assistant", text: ev.text }); break;
+    case "AgentSessionCreated":
+      if (x) x.session = { id: e.id, task: ev.task_id, status: "starting", starts: 0 };
+      break;
+    case "AgentSessionStarted":
+      if (x?.session) {
+        x.session.status = "running";
+        if (x.session.starts++ > 0) x.chat.push({ role: "sys", text: `session resumed · ${time(e.unix_ms)}` });
+      }
+      break;
+    case "AgentSessionStopped":
+      if (x?.session) { x.session.status = "suspended"; x.chat.push({ role: "sys", text: `session paused (${ev.reason}) · ${time(e.unix_ms)}` }); }
+      break;
+    case "AgentSessionResumeRequested": if (x?.session && x.session.status === "suspended") x.session.status = "starting"; break;
+    case "TaskResult": if (x) { x.status = ev.status; x.result = ev; x.doneAt = e.unix_ms; } break;
+  }
+}
+
+const mayChat = (x) => !ME.auth_enabled || x.by?.username === ME.username;
+const sessionLive = (x) => x.session && x.session.status !== "suspended";
+const shownStatus = (x) => (x.status === "succeeded" && sessionLive(x)) ? "waiting" : x.status;
+const STATUS = { pending: "Queued", running: "Running", waiting: "Session active", succeeded: "Done", failed: "Failed" };
+
+function stepperHtml(x) {
+  const current = x.step?.step ?? 0;
+  return `<div class="stepper">${x.def.tasks.map((t, i) => {
+    const n = i + 1;
+    let cls = "";
+    if (x.status === "succeeded" || n < current) cls = "done";
+    else if (n === current) cls = x.status === "failed" ? "failed" : "active";
+    const icon = cls === "done" ? "✓" : cls === "failed" ? "✕" : ICON[t.type];
+    return `<div class="st ${cls}" title="${esc(stepLabel(t))}"><div class="dot">${icon}</div>${esc(words(t.id))}</div>`;
+  }).join("")}</div>`;
+}
+
+function nowHtml(x) {
+  const p = x.step;
+  const total = x.def.tasks.length;
+  if (x.status === "pending") return `<div class="now">Waiting for a free worker…</div>`;
+  if (!p) return "";
+  const done = x.status === "succeeded" || x.status === "failed";
+  const pct = done ? 100 : ((p.step - 0.5) / total) * 100;
+  let eta = "";
+  if (!done && p.eta_seconds != null) {
+    const left = Math.round(p.eta_seconds - (Date.now() - p.at) / 1000);
+    eta = left > 0 ? `about ${left} s left` : "almost done";
+  }
+  const label = x.status === "succeeded" ? `All ${total} steps finished`
+              : x.status === "failed" ? `Stopped at step ${p.step} of ${total}`
+              : `Step ${p.step} of ${total} · ${esc(p.description)}`;
+  return `<div class="now"><span>${label}</span><span class="eta">${eta}</span></div>
+          <div class="bar"><div style="width:${pct}%"></div></div>`;
+}
+
+function filesHtml(x) {
+  const r = x.result;
+  if (!r || !r.outputs.length) return "";
+  const kind = Object.fromEntries(x.def.tasks.map((t) => [t.id, t.type]));
+  const order = (f) => (kind[f.split("/")[0]] === "GatherData" ? 1 : 0);
+  const files = [...r.outputs].sort((a, b) => order(a) - order(b));
+  const icon = (f) => f.endsWith(".pdf") ? "📄" : f.endsWith(".md") ? "💬" : f.endsWith(".json") ? "🧾" : "📎";
+  return `<div class="section"><h4>Results</h4><div class="files">${files.map((f) => {
+    const [step, file] = f.split("/");
+    const raw = kind[step] === "GatherData";
+    return `<a class="file" href="#" data-output="${esc(x.id)}/${esc(f)}" title="${raw ? "raw collected data" : "result"}">
+      ${icon(f)} ${esc(file)} <small>${raw ? "raw data · " : ""}${esc(words(step))}</small></a>`;
+  }).join("")}</div></div>`;
+}
+
+function agentText(text) {
+  return text.split("\n").map((line) => {
+    let h = esc(line).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    if (/^\s*⏺/.test(line)) h = `<span class="tool">${h.replace("⏺", "<b>⏺</b>")}</span>`;
+    else if (/^\s*⎿/.test(line)) h = `<span class="tool">${h}</span>`;
+    return h;
+  }).join("\n");
+}
+
+const SESSION = { running: "● live", starting: "◌ starting…", suspended: "⏸ paused" };
+
+function chatHtml(x) {
+  if (!x.chatTask) return "";
+  const sess = x.session;
+  const msgs = x.chat.map((m) => m.role === "sys" ? `<div class="sys">${esc(m.text)}</div>`
+    : `<div class="msg ${m.role}"><span class="who">${esc(m.who)}</span>${m.role === "agent" ? agentText(m.text) : esc(m.text)}</div>`).join("");
+  const head = sess
+    ? `<span class="sess ${sess.status}" id="session-${x.id}" data-status="${sess.status}">${SESSION[sess.status]}</span>
+       <span class="grow">Assistant session <code>${esc(sess.id.slice(0, 8))}</code> · offline, sees only this run's data</span>
+       <a href="#" data-output="${esc(x.id)}/${esc(sess.task)}/transcript.md">transcript</a>
+       ${sess.status === "suspended" && mayChat(x) ? `<button class="btn" id="resume-${x.id}" data-resume="${x.id}" data-session="${sess.id}">▶ Resume</button>` : ""}`
+    : `<span class="grow">💬 Assistant session</span>`;
+  let footer;
+  if (sess && mayChat(x)) {
+    const hint = sess.status === "suspended" ? "Paused — your message resumes the session…" : "Ask about the data… say “bye” to pause";
+    footer = `<form data-chat="${x.id}" data-session="${sess.id}"><input id="chat-${x.id}" autocomplete="off" placeholder="${hint}">
+              <button class="btn primary">Send</button></form>`;
+  } else if (sess) {
+    footer = `<div class="closed">🔒 Only ${esc(x.by?.username || "the person who started this run")} can write in this session.</div>`;
+  } else if (x.status === "failed") {
+    footer = `<div class="closed">The session could not be set up.</div>`;
+  } else {
+    footer = `<div class="closed">Setting up the assistant…</div>`;
+  }
+  return `<div class="chat"><div class="chat-head">${head}</div>
+    <div class="msgs" id="msgs-${x.id}">${msgs || `<div class="closed" style="border:0">No messages yet.</div>`}</div>${footer}</div>`;
+}
+
+function problemHtml(x) {
+  const r = x.result;
+  if (!r || !r.error) return "";
+  const step = x.def.tasks[(x.step?.step ?? 1) - 1];
+  return `<div class="problem">Something went wrong${step ? ` while trying to <b>${esc(stepLabel(step).toLowerCase())}</b>` : ""}.
+    <code>${esc(r.error)}</code></div>`;
+}
+
+function runHtml(x) {
+  const t = TASKS.get(x.name);
+  const title = x.def.title || t?.definition.title || x.name;
+  const took = x.doneAt ? ` · took ${((x.doneAt - x.at) / 1000).toFixed(1)} s` : "";
+  const by = x.by ? `started by <b>${esc(x.by.username)}</b> · ` : "";
+  const status = shownStatus(x);
+  return `<div class="card run ${x.status}" id="run-card-${x.id}" data-run="${x.id}" data-run-name="${esc(x.name)}">
+    <div class="run-head"><h3>${esc(title)}</h3><span class="pill ${status}">${STATUS[status]}</span></div>
+    <div class="run-meta">${by}${time(x.at)}${took}</div>
+    ${stepperHtml(x)}
+    ${nowHtml(x)}
+    ${chatHtml(x)}
+    ${problemHtml(x)}
+    ${filesHtml(x)}
+    <details class="tech" data-id="${x.id}"><summary>Technical details (${x.log.length} log lines)</summary>
+      <pre>${esc([`run id: ${x.id}`, ...x.log].join("\n"))}</pre></details>
+  </div>`;
+}
+
+// Only cards whose HTML changed are replaced, keeping open details, chat
+// drafts, focus and chat scroll position.
+const drawn = new Map(); // run id -> html last drawn
+
+function keepState(root) {
+  const input = root.querySelector("input[id^=chat-]");
+  const msgs = root.querySelector(".msgs");
+  return {
+    open: root.querySelector("details.tech")?.open,
+    draft: input?.value,
+    focused: input && document.activeElement === input,
+    stick: msgs ? msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 40 : true,
+    scroll: msgs?.scrollTop,
+  };
+}
+
+function restoreState(root, s) {
+  if (s.open) root.querySelector("details.tech")?.setAttribute("open", "");
+  const input = root.querySelector("input[id^=chat-]");
+  if (input && s.draft) input.value = s.draft;
+  if (input && s.focused) input.focus();
+  const msgs = root.querySelector(".msgs");
+  if (msgs) msgs.scrollTop = s.stick ? msgs.scrollHeight : s.scroll;
+}
+
+function render() {
+  const box = $("runs");
+  if (!runs.size || !box) return;
+  const order = [...runs.values()].reverse();
+  const inDom = [...box.querySelectorAll(":scope > .run")].map((el) => el.dataset.run);
+  if (inDom.join() !== order.map((x) => x.id).join()) {
+    const states = Object.fromEntries(inDom.map((id) => [id, keepState($("run-card-" + id))]));
+    box.innerHTML = order.map((x) => { const h = runHtml(x); drawn.set(x.id, h); return h; }).join("");
+    for (const [id, s] of Object.entries(states)) if ($("run-card-" + id)) restoreState($("run-card-" + id), s);
+    for (const m of box.querySelectorAll(".msgs")) if (!(m.closest(".run").dataset.run in states)) m.scrollTop = m.scrollHeight;
+    return;
+  }
+  for (const x of order) {
+    const html = runHtml(x);
+    if (drawn.get(x.id) === html) continue;
+    const el = $("run-card-" + x.id);
+    const s = keepState(el);
+    el.outerHTML = html;
+    drawn.set(x.id, html);
+    restoreState($("run-card-" + x.id), s);
+  }
+}
+
+function flashWhenThere(id, tries = 0) {
+  const card = $("run-card-" + id);
+  if (card) { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 1500); }
+  else if (tries < 20) setTimeout(() => flashWhenThere(id, tries + 1), 250);
+}
+
+// chat
+document.addEventListener("submit", async (evt) => {
+  const form = evt.target.closest("form[data-chat]");
+  if (!form) return;
+  evt.preventDefault();
+  const input = form.querySelector("input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  const res = await fetch(`/api/commands/${form.dataset.chat}/chat`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, session_id: form.dataset.session }) });
+  if (!res.ok) toast(`Message not sent: ${(await res.json()).error}`);
+});
+
+document.addEventListener("click", async (evt) => {
+  const b = evt.target.closest("[data-resume]");
+  if (!b) return;
+  b.disabled = true;
+  const res = await fetch(`/api/commands/${b.dataset.resume}/sessions/${b.dataset.session}/resume`, { method: "POST" });
+  if (!res.ok) { b.disabled = false; toast(`Could not resume: ${(await res.json()).error}`); }
+});
+
+// results open in a viewer; refusals become a readable message
+document.addEventListener("click", async (evt) => {
+  const a = evt.target.closest("[data-output]");
+  if (!a) return;
+  evt.preventDefault();
+  const path = a.dataset.output.split("/").map(encodeURIComponent).join("/");
+  const res = await fetch(`/api/outputs/${path}`);
+  const name = a.dataset.output.split("/").pop();
+  if (res.status === 403) { toast(`🔒 You may not open ${name}: ${(await res.json()).error}.`); return; }
+  if (!res.ok) { toast(`Could not open ${name}.`); return; }
+  const blob = await res.blob();
+  const body = $("viewer-body");
+  if (blob.type === "application/pdf") {
+    body.innerHTML = `<iframe id="viewer-frame" src="${URL.createObjectURL(blob)}"></iframe>`;
+  } else {
+    let text = await blob.text();
+    try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    body.innerHTML = `<pre id="viewer-text"></pre>`;
+    $("viewer-text").textContent = text;
+  }
+  $("viewer-title").textContent = name;
+  $("viewer").classList.add("open");
+});
+$("viewer-close").onclick = () => $("viewer").classList.remove("open");
+$("viewer").onclick = (e) => { if (e.target.id === "viewer") $("viewer").classList.remove("open"); };
+
+// --- activity log -------------------------------------------------------------------
+
+let cursor = null, count = 0;
+$("audit-toggle").onclick = () => $("audit").classList.toggle("open");
+
+function eventSummary(e) {
+  const ev = e.event;
+  switch (ev.type) {
+    case "ExecutionTaskCommand": return `${ev.requested_by?.username ?? "someone"} started ${ev.task_name}`;
+    case "TaskProgress": return `${ev.step}/${ev.total_steps} ${ev.description}`;
+    case "TaskOutputLog": return ev.line;
+    case "UserChatMessage": return `${ev.author?.username ?? "user"}: ${ev.text}`;
+    case "AgentChatMessage": return ev.text.split("\n").find((l) => l.trim() && !/^\s*[⏺⎿]/.test(l)) ?? ev.text;
+    case "TaskResult": return `${ev.status}${ev.outputs.length ? " · " + ev.outputs.length + " file(s)" : ""}`;
+    case "AgentSessionCreated": return `session set up for ${ev.task_id} (${ev.spec.oci_image})`;
+    case "AgentSessionStarted": return ev.resumed ? "container started on the existing session (resumed)" : "container started";
+    case "AgentSessionStopped": return `container stopped: ${ev.reason}`;
+    case "AgentSessionResumeRequested": return `${ev.by?.username ?? "someone"} asked to resume`;
+    default: return "";
+  }
+}
+
+function eventRow(e) {
   const div = document.createElement("div");
   div.className = "ev";
-  div.innerHTML = `<time>${fmtTime(e.unix_ms)}</time>
-    <div><span class="type ${esc(ev.type)}">${esc(ev.type)}</span> <div class="line">${esc(line)}</div></div>`;
+  div.dataset.event = e.id;
+  div.dataset.type = e.event.type;
+  div.innerHTML = `<time>${time(e.unix_ms)}</time>
+    <div><span class="type t-${esc(e.event.type)}">${esc(e.event.type)}</span><div class="line">${esc(eventSummary(e))}</div></div>`;
   div.onclick = () => {
     const pre = div.querySelector("pre");
     if (pre) return pre.remove();
-    div.insertAdjacentHTML("beforeend", `<pre>${esc(JSON.stringify({ id: e.id, event: ev }, null, 2))}</pre>`);
-    const card = $("x-" + ref);
-    if (card) { card.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                card.classList.add("hl"); setTimeout(() => card.classList.remove("hl"), 1200); }
+    div.insertAdjacentHTML("beforeend", `<pre>${esc(JSON.stringify({ id: e.id, ...e.event }, null, 2))}</pre>`);
+    if ($("run-card-" + (e.event.command_id || e.id))) flashWhenThere(e.event.command_id || e.id);
   };
   return div;
 }
 
 async function poll() {
   try {
-    const url = "/api/events?limit=1000" + (cursor ? "&after=" + cursor : "");
-    const res = await fetch(url);
-    if (!res.ok) {
-      $("notice").textContent = res.status === 401 ? "Not logged in." : `Event log: ${(await res.json()).error}`;
-      return; // stop polling; reload the page after logging in
-    }
+    const res = await fetch("/api/events?limit=1000" + (cursor ? "&after=" + cursor : ""));
+    if (!res.ok) { if ($("events")) $("events").innerHTML = `<div class="empty">You may not see the activity log.</div>`; return; }
     const events = await res.json();
     if (events.length) {
-      const log = $("log");
-      const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-      for (const e of events) { apply(e); log.appendChild(logRow(e)); cursor = e.id; }
+      const log = $("events");
+      const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      for (const e of events) { apply(e); log.appendChild(eventRow(e)); cursor = e.id; }
       count += events.length;
-      $("count").textContent = `— ${count} events`;
-      renderExecs();
+      $("count").textContent = count;
+      render();
       if (atBottom) log.scrollTop = log.scrollHeight;
     }
   } catch (err) { console.error(err); }
-  setTimeout(poll, events_pending() ? 400 : 1000);
+  setTimeout(poll, busy() ? 400 : 1000);
 }
-const events_pending = () => [...execs.values()].some((x) => x.status === "pending" || x.status === "running");
+const busy = () => [...runs.values()].some((x) => x.status === "pending" || x.status === "running");
+setInterval(() => { if (busy()) render(); }, 1000);
 
-// Who is logged in, and what the ACL lets them do.
-let ME = { auth_enabled: false, can_execute: [] };
-async function loadMe() {
-  const res = await fetch("/api/me");
-  if (res.status === 401) {
-    $("user").innerHTML = `not logged in · <a href="http://127.0.0.1:4180/">log in</a>`;
-    return;
-  }
-  ME = await res.json();
-  if (ME.auth_enabled) {
-    $("user").innerHTML = `👤 ${esc(ME.name || ME.username)} (${esc(ME.username)})` +
-      (ME.logout_url ? `<a href="${esc(ME.logout_url)}">log out</a>` : "");
-  }
-}
-const mayExecute = (task) => !ME.auth_enabled || ME.can_execute.includes(task);
-
-async function loadTasks() {
-  const res = await fetch("/api/tasks");
-  if (!res.ok) { $("tasks").innerHTML = `<div class="empty">${res.status === 401 ? "Not logged in." : "Not allowed to see tasks."}</div>`; return; }
-  const tasks = await res.json();
-  $("tasks").innerHTML = tasks.length ? tasks.map((t) => `<div class="task">
-      <b>${esc(t.name)}</b>
-      <ol class="steps">${t.definition.tasks.map((s) =>
-        `<li title="${esc(s.type)}">${ICON[s.type] || "•"}<div><b>${esc(s.id)}</b> <span>${esc(describeTask(s))}</span></div></li>`).join("")}</ol>
-      <button data-task="${esc(t.name)}" ${mayExecute(t.name) ? "" : "disabled"}>Execute</button>
-      ${mayExecute(t.name) ? "" : `<div class="denied">🔒 the ACL does not allow you to run this</div>`}</div>`).join("")
-    : `<div class="empty">No tasks found.</div>`;
-  for (const b of document.querySelectorAll("button[data-task]")) {
-    b.onclick = async () => {
-      b.disabled = true;
-      const res = await fetch("/api/commands/execute-task", { method: "POST", headers: { "content-type": "application/json" },
-                                                  body: JSON.stringify({ task_name: b.dataset.task }) });
-      $("notice").textContent = res.ok ? "" : `Execute ${b.dataset.task}: ${(await res.json()).error}`;
-      b.disabled = false;
-    };
-  }
-}
-
-loadMe().then(loadTasks);
-poll();
-// Keep ETA countdowns moving between events.
-setInterval(() => { if (events_pending()) renderExecs(); }, 1000);
+(async () => {
+  if (!(await loadMe())) return;
+  await loadTasks();
+  poll();
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,22 @@
+# Chat with an agent about 100 patients from the FHIR store.
+# The agent runs offline in a container; it only sees /data/input and answers
+# with aggregates (groups smaller than 5 are not reported).
+title: Ask questions about patient data
+description: >
+  Collects 100 patients from the FHIR server and sets up a session with an assistant that runs offline next to the data. It answers with counts and averages only, never about individual patients. The session stays available: say "bye" to pause it, and resume it any time.
+
+tasks:
+  - id: patients
+    type: GatherData
+    source:
+      type: fhir_search
+      base_url: http://127.0.0.1:8080/fhir
+      query: Patient?_count=50
+      max_resources: 100
+
+  - id: chat
+    type: AgentChat
+    oci_image: localhost/datacastle/eliza-agent:0.1.0
+    build: containers/eliza-agent
+    inputs: [patients]
+    idle_timeout_seconds: 600

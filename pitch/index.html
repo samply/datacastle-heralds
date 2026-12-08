@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataCastle Heralds — Pitch</title>
+<style>
+  :root {
+    --night: #0d0f1c; --deep: #181c35; --ink: #f2f2f7; --muted: #a9abc4; --gold: #ffd479; --red: #ff8a80;
+    --blue: #7b8cff; --green: #69db7c; --violet: #b197fc; --orange: #ffa94d; --card: rgba(255,255,255,.06);
+    --line: rgba(255,255,255,.12); --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); touch-action: pan-y; user-select: none; }
+
+  /* a fixed 1600×900 stage, scaled to fit the window */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: center; }
+  .slide { position: absolute; inset: 0; padding: 90px 110px 110px; opacity: 0; pointer-events: none;
+           transition: opacity .45s ease, transform .45s ease; transform: translateX(40px);
+           background: radial-gradient(circle at 70% 20%, #262c55 0%, var(--deep) 45%, var(--night) 100%);
+           display: flex; flex-direction: column; overflow: hidden; }
+  .slide.active { opacity: 1; pointer-events: auto; transform: none; }
+  .slide.before { transform: translateX(-40px); }
+
+  .kicker { color: var(--red); letter-spacing: .28em; font-weight: 700; font-size: 20px; text-transform: uppercase; }
+  h1 { font-size: 76px; line-height: 1.05; margin: 14px 0 22px; letter-spacing: -.01em; }
+  h2 { font-size: 58px; line-height: 1.1; margin: 12px 0 34px; letter-spacing: -.01em; }
+  h1 em, h2 em { font-style: normal; color: var(--gold); }
+  p.lead { font-size: 30px; line-height: 1.45; color: var(--muted); margin: 0 0 28px; max-width: 1250px; }
+  ul.points { list-style: none; padding: 0; margin: 0; font-size: 30px; line-height: 1.4; }
+  ul.points li { padding: 12px 0 12px 52px; position: relative; }
+  ul.points li::before { content: attr(data-i); position: absolute; left: 0; top: 12px; font-size: 30px; }
+  ul.points li b { color: var(--gold); font-weight: 600; }
+  .grid { display: grid; gap: 26px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px; }
+  .card h3 { margin: 0 0 10px; font-size: 28px; }
+  .card p { margin: 0; color: var(--muted); font-size: 22px; line-height: 1.45; }
+  .card .ico { font-size: 40px; margin-bottom: 8px; }
+  .compact .card { padding: 18px 24px; } .compact .card h3 { font-size: 25px; margin-bottom: 6px; }
+  .compact .card p { font-size: 20px; }
+  code, pre { font-family: var(--mono); }
+  pre { margin: 0; font-size: 21px; line-height: 1.5; background: rgba(0,0,0,.35); border: 1px solid var(--line);
+        border-radius: 16px; padding: 24px 28px; color: #dfe2ff; white-space: pre; overflow: hidden; }
+  pre .k { color: var(--blue); } pre .s { color: var(--green); } pre .c { color: #7c809e; } pre .g { color: var(--gold); }
+  .foot { position: absolute; left: 110px; bottom: 44px; color: #6f7393; font-size: 18px; }
+
+  /* title slide */
+  .title { justify-content: center; padding-bottom: 230px; }
+  .title.end { padding-bottom: 110px; }
+  .title .castle { font-size: 110px; line-height: 1; }
+  .title h1 { font-size: 104px; margin: 18px 0 10px; }
+  .title p.lead { font-size: 34px; }
+  .logos { position: absolute; left: 0; right: 0; bottom: 0; height: 210px; background: #fff;
+           display: flex; align-items: center; justify-content: center; gap: 90px; padding: 0 80px 50px; }
+  .logos img { max-height: 92px; max-width: 360px; object-fit: contain; }
+  .logos .wordmark { font: 700 34px system-ui, sans-serif; color: #1c2150; }
+  .title .when { color: var(--muted); font-size: 24px; margin-top: 8px; }
+
+  /* architecture */
+  .arch { position: relative; height: 580px; }
+  .box { position: absolute; border-radius: 16px; padding: 16px 20px; background: var(--card); border: 2px solid var(--line);
+         font-size: 22px; line-height: 1.3; }
+  .box b { display: block; font-size: 25px; margin-bottom: 4px; }
+  .box small { color: var(--muted); font-size: 18px; }
+  .box.herald { border-color: var(--gold); background: rgba(255,212,121,.08); }
+  .box.store { border-color: var(--blue); } .box.box-c { border-color: var(--green); } .box.auth { border-color: var(--violet); }
+  .castle-wall { position: absolute; border: 3px dashed rgba(255,212,121,.35); border-radius: 26px; }
+  .castle-wall span { position: absolute; top: -18px; left: 30px; background: var(--deep); padding: 0 12px; color: var(--gold); font-size: 20px; letter-spacing: .15em; }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  svg.wires path { fill: none; stroke: #8b90b8; stroke-width: 2.5; marker-end: url(#arrow); }
+  svg.wires text { fill: var(--muted); font-size: 17px; }
+
+  /* events */
+  .events { display: flex; flex-direction: column; gap: 12px; font-size: 24px; }
+  .ev { display: grid; grid-template-columns: 120px 330px 1fr; gap: 18px; align-items: baseline; padding: 10px 18px;
+        border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  .ev time { font-family: var(--mono); color: #7c809e; font-size: 20px; }
+  .ev .t { font-weight: 700; font-family: var(--mono); font-size: 21px; }
+  .ev span:last-child { color: var(--muted); }
+
+  /* chat */
+  .chat { display: flex; flex-direction: column; gap: 14px; font-size: 23px; }
+  .msg { max-width: 78%; padding: 14px 20px; border-radius: 20px; line-height: 1.4; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--blue); color: #10111a; border-bottom-right-radius: 6px; }
+  .msg.agent { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+  .msg .tool { font-family: var(--mono); font-size: 19px; color: var(--muted); }
+  .msg .tool b { color: var(--orange); }
+
+  /* navigation */
+  nav { position: fixed; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 12px; z-index: 5; }
+  nav a { width: 13px; height: 13px; border-radius: 50%; background: rgba(255,255,255,.25); transition: all .25s; }
+  nav a:hover { background: rgba(255,255,255,.55); }
+  nav a.on { background: var(--gold); width: 34px; border-radius: 7px; }
+  .slide.title ~ nav a { background: rgba(0,0,0,.2); }
+  .counter { position: fixed; right: 24px; bottom: 12px; color: #6f7393; font-size: 14px; z-index: 5; font-variant-numeric: tabular-nums; }
+  body.on-title nav a { background: rgba(28,33,80,.25); } body.on-title nav a.on { background: #1c2150; }
+  body.on-title .counter { color: #8a8fb5; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 ------------------------------------------------------------------------------>
+  <section class="slide title">
+    <div class="castle">🏰</div>
+    <h1>DataCastle <em>Heralds</em></h1>
+    <p class="lead">Bring the analysis to the data — and let everyone see what happens.<br>
+      An open, event-sourced way to run data science next to clinical data.</p>
+    <div class="when">DKFZ Hackathon · Heidelberg · December 2026</div>
+    <div class="logos">
+      <img data-logo="idmkd" alt="IDMKD">
+      <img data-logo="goethe-uni" alt="Goethe-Universität Frankfurt">
+      <img data-logo="umm" alt="Universitätsmedizin Mannheim">
+    </div>
+  </section>
+
+  <!-- 2 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">The problem</div>
+    <h2>Clinical data processes are <em>black boxes</em></h2>
+    <ul class="points">
+      <li data-i="🧱">Most medical informatics projects in Germany build their own pipelines — there is <b>no standard event store</b> and little real event sourcing.</li>
+      <li data-i="🙈">Researchers, data stewards and patients' representatives <b>can't see</b> what happened to the data: who asked, what ran, what left.</li>
+      <li data-i="💼">Commercial platforms can run the jobs, but rarely make the <b>process itself understandable</b> to end users.</li>
+      <li data-i="🤖">And now AI agents want to work on the data too — with even less visibility.</li>
+    </ul>
+  </section>
+
+  <!-- 3 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">The idea</div>
+    <h2>Data stays in the castle. <em>Heralds</em> carry the work in.</h2>
+    <div class="grid" style="grid-template-columns: repeat(3, 1fr); margin-top: 10px;">
+      <div class="card"><div class="ico">📜</div><h3>Every step is an event</h3>
+        <p>Requests, progress, log lines, chat messages and results go into one append-only log. The UI is just a view of it.</p></div>
+      <div class="card"><div class="ico">📦</div><h3>Work runs offline</h3>
+        <p>Analyses and agents run in containers <b>without network</b>, next to read-only data. Only the herald talks to the outside.</p></div>
+      <div class="card"><div class="ico">🛡️</div><h3>Rules decide, visibly</h3>
+        <p>Login via Keycloak, an access list over token claims, and the deciding rule is recorded with every request.</p></div>
+    </div>
+    <p class="lead" style="margin-top: 40px;">Visibility is the product: anyone allowed to look can follow exactly what happened — and why it was allowed.</p>
+  </section>
+
+  <!-- 4 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">Architecture</div>
+    <h2 style="margin-bottom: 18px;">Small parts, <em>one log</em></h2>
+    <div class="arch">
+      <div class="castle-wall" style="left: 330px; top: 30px; width: 1050px; height: 545px;"><span>THE CASTLE</span></div>
+      <svg class="wires" viewBox="0 0 1380 580">
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8b90b8" stroke="none"/></marker></defs>
+        <path d="M230 115 L500 115 L500 222"/><text x="250" y="100">login (OIDC)</text>
+        <path d="M230 280 L395 280"/><text x="250" y="265">browser</text>
+        <path d="M600 300 L690 300"/><text x="612" y="290">token</text>
+        <path d="M900 300 L990 300"/><text x="905" y="290">append</text>
+        <path d="M1110 350 L1110 420"/>
+        <path d="M760 345 L760 385 L545 385 L545 420"/><text x="772" y="372">commands</text>
+        <path d="M690 470 L775 470"/><text x="712" y="460">run</text>
+        <path d="M400 470 L245 470"/><text x="262" y="455">gather / upload</text>
+        <text x="700" y="20">only the herald talks to the outside · containers run with --network=none</text>
+      </svg>
+      <div class="box auth"    style="left: 10px;  top: 70px;  width: 220px;"><b>Keycloak</b><small>users, roles, sites</small></div>
+      <div class="box"         style="left: 10px;  top: 230px; width: 220px;"><b>Browser</b><small>catalogue, runs, chat, activity log</small></div>
+      <div class="box auth"    style="left: 400px; top: 230px; width: 200px;"><b>oauth2-proxy</b><small>session → access token</small></div>
+      <div class="box herald"  style="left: 690px; top: 230px; width: 210px;"><b>Herald API</b><small>Rust · axum · CEL ACL</small></div>
+      <div class="box store"   style="left: 990px; top: 230px; width: 250px;"><b>Event store</b><small>PostgreSQL · UUIDv7 + JSONB</small></div>
+      <div class="box herald"  style="left: 400px; top: 425px; width: 290px;"><b>Worker</b><small>follows the log, runs tasks</small></div>
+      <div class="box box-c"   style="left: 780px; top: 425px; width: 220px;"><b>podman</b><small>--network=none<br>inputs read-only</small></div>
+      <div class="box"         style="left: 10px;  top: 425px; width: 230px;"><b>Outside</b><small>FHIR (Blaze), config API, report store</small></div>
+      <div class="box store"   style="left: 1060px; top: 425px; width: 180px;"><b>Projection</b><small>runs, progress, chat</small></div>
+    </div>
+  </section>
+
+  <!-- 5 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">Tasks are folders</div>
+    <h2>Declare <em>what</em> runs, step by step</h2>
+    <div class="grid" style="grid-template-columns: 1.15fr 1fr; align-items: start;">
+<pre style="font-size: 19px; padding: 20px 26px;"><span class="c"># tasks/patient-report/TASK-DEFINITION.yaml</span>
+<span class="k">title:</span> Patient cohort report
+<span class="k">tasks:</span>
+  - <span class="k">id:</span> patients
+    <span class="k">type:</span> <span class="g">GatherData</span>
+    <span class="k">source:</span> {type: fhir_search, query: <span class="s">Patient</span>,
+              max_resources: 100}
+  - <span class="k">id:</span> statistics
+    <span class="k">type:</span> <span class="g">ExecInContainer</span>
+    <span class="k">build:</span> containers/patient-stats
+    <span class="k">inputs:</span> [patients, params]
+  - <span class="k">id:</span> report
+    <span class="k">type:</span> <span class="g">ExecInContainer</span>
+    <span class="k">inputs:</span> [statistics, params]
+  - <span class="k">id:</span> upload
+    <span class="k">type:</span> <span class="g">UploadData</span>
+    <span class="k">inputs:</span> [report]</pre>
+      <div class="grid compact" style="gap: 16px;">
+        <div class="card"><h3>📥 GatherData</h3><p>Local data, FHIR search with paging, HTTP — done by the herald, logged.</p></div>
+        <div class="card"><h3>🧮 ExecInContainer</h3><p>Any OCI image, offline, inputs read-only at <code>/data/input</code>.</p></div>
+        <div class="card"><h3>💬 AgentChat</h3><p>An interactive agent in an offline container — users chat with it.</p></div>
+        <div class="card"><h3>📤 UploadData</h3><p>Only declared results leave, with a receipt.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">Event sourcing</div>
+    <h2>The log <em>is</em> the truth</h2>
+    <div class="events">
+      <div class="ev"><time>15:04:44</time><span class="t" style="color: var(--blue)">ExecutionTaskCommand</span><span>alice started patient-report · claims + ACL rule recorded</span></div>
+      <div class="ev"><time>15:04:44</time><span class="t" style="color: var(--orange)">TaskProgress</span><span>1/5 Searching FHIR Patient (40/100 resources) · ETA 2 s</span></div>
+      <div class="ev"><time>15:04:44</time><span class="t" style="color: #7c809e">TaskOutputLog</span><span>GET http://fhir/Patient?_count=40 → 40 entries</span></div>
+      <div class="ev"><time>15:04:45</time><span class="t" style="color: var(--orange)">TaskProgress</span><span>3/5 Running container patient-stats (no network)</span></div>
+      <div class="ev"><time>15:05:12</time><span class="t" style="color: var(--violet)">UserChatMessage</span><span>alice: what is the average age?</span></div>
+      <div class="ev"><time>15:05:13</time><span class="t" style="color: var(--violet)">AgentChatMessage</span><span>Mean age is 51.4 years, median 50 …</span></div>
+      <div class="ev"><time>15:04:46</time><span class="t" style="color: var(--green)">TaskResult</span><span>succeeded · report/report.pdf, upload/uploads.json</span></div>
+    </div>
+    <p class="lead" style="margin-top: 28px; font-size: 26px;">One PostgreSQL table: <code>id uuid</code> (v7, time-ordered) + <code>event jsonb</code>. Progress, ETAs, chat and the UI are all projections of it.</p>
+  </section>
+
+  <!-- 7 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">Access control</div>
+    <h2>Rules over <em>token claims</em>, in plain sight</h2>
+    <div class="grid" style="grid-template-columns: 1.25fr 1fr; align-items: start;">
+<pre><span class="c"># acl.yaml — CEL expressions over the token</span>
+- <span class="k">name:</span> patient-report only for researchers
+        at site Heidelberg
+  <span class="k">actions:</span> [tasks:execute]
+  <span class="k">when:</span> <span class="s">resource.task == "patient-report"
+    && "heralds-researcher" in
+         claims.realm_access.roles
+    && "/site-heidelberg" in claims.groups</span>
+
+- <span class="k">name:</span> Only whoever started a run may
+        chat with its agent
+  <span class="k">actions:</span> [chat:write]
+  <span class="k">when:</span> <span class="s">resource.requested_by == claims.sub</span></pre>
+      <ul class="points" style="font-size: 25px;">
+        <li data-i="🔑"><b>Keycloak</b> login, <b>oauth2-proxy</b> in front — and the herald still verifies every token itself.</li>
+        <li data-i="🧩"><b>CEL</b>: safe, fast, readable conditions (as in Kubernetes and Envoy).</li>
+        <li data-i="🧾">Every start records <b>who</b>, their <b>claims</b> and the <b>rule</b> that allowed it.</li>
+        <li data-i="🔒">Raw data can stay locked while final results are shared.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 8 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">Agents next to the data</div>
+    <h2>Ask questions — <em>only answers leave</em></h2>
+    <div class="grid" style="grid-template-columns: 1.3fr 1fr; align-items: start;">
+      <div class="chat">
+        <div class="msg user">how many patients are there?</div>
+        <div class="msg agent"><span class="tool"><b>⏺</b> Read(/data/input/patients/patients.json)
+  ⎿  100 resources</span>
+There are <b>100</b> patients in the data.</div>
+        <div class="msg user">what are the names of the patients?</div>
+        <div class="msg agent">I can't do that. I only share aggregates from inside the castle: no names, no identifiers, no groups smaller than 5.</div>
+      </div>
+      <ul class="points" style="font-size: 25px;">
+        <li data-i="📦">The agent runs in an <b>offline container</b> with read-only data.</li>
+        <li data-i="📜">Every message is <b>stored first</b>, then delivered — the dialogue is part of the audit trail.</li>
+        <li data-i="🎭">Demo agent: a pretend <b>ELIZA</b> in coding-agent style. Swap in a real model, same contract.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 9 ------------------------------------------------------------------------------>
+  <section class="slide">
+    <div class="kicker">What we built at the hackathon</div>
+    <h2>Three use cases, three people, <em>one log</em></h2>
+    <div class="grid" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="card"><div class="ico">📄</div><h3>Patient summaries</h3><p>Local FHIR bundles → one PDF per patient, rendered offline.</p></div>
+      <div class="card"><div class="ico">📊</div><h3>Cohort report</h3><p>100 patients from Blaze + settings → statistics with small-cell suppression → PDF → report store.</p></div>
+      <div class="card"><div class="ico">💬</div><h3>Data chat</h3><p>An assistant next to the data that answers with aggregates only.</p></div>
+    </div>
+    <div class="grid" style="grid-template-columns: repeat(3, 1fr); margin-top: 26px;">
+      <div class="card"><h3>👩‍🔬 Carol · Frankfurt</h3><p>Researcher — may run PDFs and chat, not the Heidelberg report.</p></div>
+      <div class="card"><h3>👩‍🔬 Alice · Heidelberg</h3><p>Researcher — runs everything, owns her chats.</p></div>
+      <div class="card"><h3>👀 Bob · Viewer</h3><p>Follows every run and opens final reports — never raw data.</p></div>
+    </div>
+  </section>
+
+  <!-- 10 ----------------------------------------------------------------------------->
+  <section class="slide">
+    <div class="kicker">What's next</div>
+    <h2>From prototype to <em>a shared standard</em></h2>
+    <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 22px 60px;">
+      <ul class="points" style="font-size: 27px;">
+        <li data-i="🌐"><b>Many castles</b>: run tasks across sites, one log per site.</li>
+        <li data-i="✍️"><b>Signed task definitions</b> and approval workflows.</li>
+        <li data-i="📐">A common <b>event schema</b> others can adopt.</li>
+      </ul>
+      <ul class="points" style="font-size: 27px;">
+        <li data-i="🧠"><b>Real agents</b> (LLMs) in the same offline sandbox.</li>
+        <li data-i="⚖️"><b>Cedar</b> for resource-level policies; claim allowlists for GDPR.</li>
+        <li data-i="👥">User studies: is the process <b>really understandable</b>?</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 11 ----------------------------------------------------------------------------->
+  <section class="slide title end">
+    <div class="castle">🏰</div>
+    <h1 style="font-size: 88px;">Thank you — <em>try it</em></h1>
+<pre style="max-width: 1100px; font-size: 26px; margin: 20px 0 26px;"><span class="c"># FHIR server, config API, report store · Keycloak + proxy · herald</span>
+make services auth serve-auth
+<span class="c"># a guided tour in a real browser</span>
+make browser-demo</pre>
+    <p class="lead">github.com/samply/datacastle-heralds</p>
+  </section>
+
+  <nav id="dots"></nav>
+</div>
+<div class="counter" id="counter"></div>
+
+<script>
+const slides = [...document.querySelectorAll(".slide")];
+const stage = document.getElementById("stage");
+let current = 0;
+
+// Logos come from `make download-logos` (not in git). Without them, show the name.
+for (const img of document.querySelectorAll("img[data-logo]")) {
+  img.onerror = () => {
+    const w = document.createElement("span");
+    w.className = "wordmark";
+    w.textContent = img.alt;
+    img.replaceWith(w);
+  };
+  img.src = `logos/${img.dataset.logo}.svg`;
+}
+
+// Bullets at the bottom.
+const dots = document.getElementById("dots");
+document.body.appendChild(dots);
+slides.forEach((_, i) => {
+  const a = document.createElement("a");
+  a.href = `#slide-${i + 1}`;
+  a.title = `Slide ${i + 1}`;
+  dots.appendChild(a);
+});
+
+function show(n) {
+  current = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => {
+    s.classList.toggle("active", i === current);
+    s.classList.toggle("before", i < current);
+  });
+  [...dots.children].forEach((d, i) => d.classList.toggle("on", i === current));
+  document.body.classList.toggle("on-title", current === 0);
+  document.getElementById("counter").textContent = `${current + 1} / ${slides.length}`;
+}
+
+// The URL decides the slide: #slide-<n>.
+function fromHash() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  show(m ? Number(m[1]) - 1 : 0);
+}
+function go(n) {
+  n = Math.max(0, Math.min(slides.length - 1, n));
+  if (n !== current || !location.hash) location.hash = `#slide-${n + 1}`;
+}
+addEventListener("hashchange", fromHash);
+
+addEventListener("keydown", (e) => {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(current + 1); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(current - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(slides.length - 1);
+});
+
+// Swipe left / right (touch, pen or mouse drag).
+let start = null;
+addEventListener("pointerdown", (e) => { start = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+addEventListener("pointerup", (e) => {
+  if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - start.t < 800) go(current + (dx < 0 ? 1 : -1));
+  start = null;
+});
+
+// Fit the 1600×900 stage into the window.
+function fit() {
+  const scale = Math.min(innerWidth / 1600, innerHeight / 900);
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+addEventListener("resize", fit);
+fit();
+fromHash();
+</script>
+</body>
+</html>

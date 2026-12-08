@@ -8,7 +8,9 @@
 //!
 //! - `claims`   — the token's claims, e.g. `claims.realm_access.roles`
 //! - `action`   — e.g. `"tasks:execute"`
-//! - `resource` — `{"task": …, "dataset": …}`, empty strings where not relevant
+//! - `resource` — `{"task": …, "dataset": …, "requested_by": …}`, empty strings
+//!   where not relevant; `requested_by` is the `sub` of whoever started the
+//!   execution an output or chat belongs to
 //!
 //! An action is allowed if any rule covering it evaluates to `true`; everything
 //! else is denied. A rule that fails to evaluate (e.g. a missing claim) counts
@@ -24,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::RwLock;
 
-pub const ACTIONS: &[&str] = &["tasks:read", "tasks:execute", "events:read", "outputs:read"];
+pub const ACTIONS: &[&str] = &["tasks:read", "tasks:execute", "events:read", "outputs:read", "chat:write"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,6 +80,7 @@ impl Principal {
 pub struct Resource<'a> {
     pub task: &'a str,
     pub dataset: &'a str,
+    pub requested_by: &'a str,
 }
 
 pub struct Auth {
@@ -200,8 +203,8 @@ mod tests {
             "realm_access": {"roles": ["heralds-viewer"]},
         }));
         let dave = principal(serde_json::json!({ "preferred_username": "dave" }));
-        let task = |t| Resource { task: t, dataset: "" };
-        let dataset = |d| Resource { task: "", dataset: d };
+        let task = |t| Resource { task: t, ..Default::default() };
+        let dataset = |d| Resource { dataset: d, ..Default::default() };
 
         assert!(auth.allowing_rule(&alice, "tasks:execute", &task("patient-report")).is_some());
         assert!(auth.allowing_rule(&carol, "tasks:execute", &task("patient-report")).is_none());
@@ -211,5 +214,15 @@ mod tests {
         assert!(auth.allowing_rule(&bob, "outputs:read", &dataset("report")).is_some());
         assert!(auth.allowing_rule(&bob, "outputs:read", &dataset("patients")).is_none());
         assert!(auth.allowing_rule(&dave, "events:read", &Resource::default()).is_none());
+
+        let alice = principal(serde_json::json!({
+            "sub": "alice-id", "preferred_username": "alice",
+            "realm_access": {"roles": ["heralds-researcher"]},
+        }));
+        let chat = |by| Resource { task: "data-chat", requested_by: by, ..Default::default() };
+        assert!(auth.allowing_rule(&alice, "chat:write", &chat("alice-id")).is_some());
+        assert!(auth.allowing_rule(&alice, "chat:write", &chat("someone-else")).is_none());
+        assert!(auth.allowing_rule(&alice, "outputs:read", &Resource { dataset: "chat", requested_by: "alice-id", ..Default::default() }).is_some());
+        assert!(auth.allowing_rule(&bob, "outputs:read", &Resource { dataset: "chat", requested_by: "alice-id", ..Default::default() }).is_none());
     }
 }

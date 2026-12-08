@@ -1,4 +1,8 @@
 # Renders FHIR Bundles (JSON) from the local data root into one PDF per bundle.
+title: Patient summaries as PDF
+description: >
+  Turns the local demo patient records into one PDF summary per patient: conditions and recent observations. Runs fully offline.
+
 tasks:
   - id: patients
     type: GatherData

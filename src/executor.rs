@@ -19,10 +19,10 @@ use tokio::process::Command;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::datamodel::{
-    DataSource, ExecInContainerTask, ExecutionTaskDefinition, GatherDataTask, InputDataSelection, Task,
-    UploadDataTask, UploadTarget,
+    AgentChatTask, DataSource, ExecInContainerTask, ExecutionTaskDefinition, GatherDataTask, InputDataSelection,
+    Task, UploadDataTask, UploadTarget,
 };
-use crate::events::Stage;
+use crate::events::{SessionSpec, Stage};
 
 pub const CONTAINER_INPUT_DIR: &str = "/data/input";
 pub const CONTAINER_OUTPUT_DIR: &str = "/data/output";
@@ -35,6 +35,9 @@ pub enum Update {
     Step { step: u32, total_steps: u32, task_id: String, description: String },
     /// A line of output from podman, a container, or a network transfer.
     Log { task_id: String, stage: Stage, line: String },
+    /// An `AgentChat` task prepared an agent session; whoever runs the
+    /// executor starts it.
+    SessionCreated { task_id: String, spec: SessionSpec },
 }
 
 pub type ProgressSender = UnboundedSender<Update>;
@@ -78,6 +81,7 @@ impl Executor {
             let dataset = match task {
                 Task::GatherData(t) => self.gather(t, &out_dir, &r).await,
                 Task::ExecInContainer(t) => self.exec_in_container(t, task_dir, &datasets, &out_dir, &r).await,
+                Task::AgentChat(t) => self.setup_agent_session(t, task_dir, &datasets, &out_dir, &r).await,
                 Task::UploadData(t) => self.upload(t, run_id, &datasets, &out_dir, &r).await,
             }
             .with_context(|| format!("task {:?}", task.id()))?;
@@ -176,28 +180,39 @@ impl Executor {
         r: &Reporter<'_>,
     ) -> anyhow::Result<PathBuf> {
         if let Some(build) = &task.build {
-            r.step(format!("Building container image {}", task.oci_image));
-            let context = task_dir.join(build);
-            let mut cmd = Command::new("podman");
-            cmd.args(["build", "--tag", &task.oci_image, "--file"])
-                .arg(context.join("Containerfile"))
-                .arg(&context);
-            run_streaming(cmd, Stage::Build, r).await?;
+            build_image(&task.oci_image, &task_dir.join(build), r).await?;
         }
-
         r.step(format!("Running container {} (no network)", task.oci_image));
         create_fresh_dir(out_dir)?;
-        let mut cmd = Command::new("podman");
-        cmd.args(["run", "--rm", "--network=none"]);
-        for input in &task.inputs {
-            let host_path = &datasets[input];
-            cmd.arg("--volume")
-                .arg(format!("{}:{CONTAINER_INPUT_DIR}/{input}:ro", host_path.display()));
-        }
-        cmd.arg("--volume")
-            .arg(format!("{}:{CONTAINER_OUTPUT_DIR}", out_dir.display()));
-        cmd.arg(&task.oci_image);
+        let cmd = podman_run(&task.oci_image, &task.inputs, datasets, out_dir, false);
         run_streaming(cmd, Stage::Run, r).await?;
+        Ok(out_dir.to_path_buf())
+    }
+
+    /// Prepares an agent session: builds the image and creates the session
+    /// folder. The session itself runs in the background, outside the run
+    /// (see `sessions`), so this step finishes right away.
+    async fn setup_agent_session(
+        &self,
+        task: &AgentChatTask,
+        task_dir: &Path,
+        datasets: &HashMap<String, PathBuf>,
+        out_dir: &Path,
+        r: &Reporter<'_>,
+    ) -> anyhow::Result<PathBuf> {
+        if let Some(build) = &task.build {
+            build_image(&task.oci_image, &task_dir.join(build), r).await?;
+        }
+        r.step(format!("Setting up agent session with {}", task.oci_image));
+        create_fresh_dir(out_dir)?;
+        let spec = SessionSpec {
+            oci_image: task.oci_image.clone(),
+            inputs: task.inputs.iter().map(|i| (i.clone(), datasets[i].clone())).collect(),
+            session_dir: out_dir.to_path_buf(),
+            idle_timeout_seconds: task.idle_timeout_seconds,
+        };
+        r.log(Stage::Chat, format!("session folder {}", out_dir.display()));
+        let _ = r.progress.send(Update::SessionCreated { task_id: r.task_id.clone(), spec });
         Ok(out_dir.to_path_buf())
     }
 
@@ -298,6 +313,39 @@ fn list_files(dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
         }
     }
     Ok(files)
+}
+
+async fn build_image(tag: &str, context: &Path, r: &Reporter<'_>) -> anyhow::Result<()> {
+    r.step(format!("Building container image {tag}"));
+    let mut cmd = Command::new("podman");
+    cmd.args(["build", "--tag", tag, "--file"])
+        .arg(context.join("Containerfile"))
+        .arg(context);
+    run_streaming(cmd, Stage::Build, r).await
+}
+
+/// `podman run` without network, with input datasets read-only and the
+/// task's own dataset as output.
+fn podman_run(
+    image: &str,
+    inputs: &[String],
+    datasets: &HashMap<String, PathBuf>,
+    out_dir: &Path,
+    interactive: bool,
+) -> Command {
+    let mut cmd = Command::new("podman");
+    cmd.args(["run", "--rm", "--network=none"]);
+    if interactive {
+        cmd.arg("--interactive");
+    }
+    for input in inputs {
+        cmd.arg("--volume")
+            .arg(format!("{}:{CONTAINER_INPUT_DIR}/{input}:ro", datasets[input].display()));
+    }
+    cmd.arg("--volume")
+        .arg(format!("{}:{CONTAINER_OUTPUT_DIR}", out_dir.display()));
+    cmd.arg(image);
+    cmd
 }
 
 /// Runs a command, sending the command line and each line of its stdout and

@@ -20,6 +20,12 @@ pub const TASK_DEFINITION_FILE: &str = "TASK-DEFINITION.yaml";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExecutionTaskDefinition {
+    /// Short name shown to users, e.g. "Patient cohort report".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// What the task does and what comes out, for users choosing a task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub tasks: Vec<Task>,
 }
 
@@ -28,6 +34,7 @@ pub struct ExecutionTaskDefinition {
 pub enum Task {
     GatherData(GatherDataTask),
     ExecInContainer(ExecInContainerTask),
+    AgentChat(AgentChatTask),
     UploadData(UploadDataTask),
 }
 
@@ -82,6 +89,31 @@ pub struct ExecInContainerTask {
     pub inputs: Vec<String>,
 }
 
+/// Runs an agent in a container without network access and lets users chat
+/// with it. Inputs and output are mounted as for `ExecInContainer`.
+///
+/// Protocol: the herald writes one JSON object per line to the container's
+/// stdin, `{"type": "user", "text": "…", "author": "…"}`, and reads the same
+/// from its stdout, `{"type": "agent", "text": "…"}`. Other output lines are
+/// logged. The chat ends when the agent exits, or after `idle_timeout_seconds`
+/// without a user message (then stdin is closed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentChatTask {
+    pub id: String,
+    pub oci_image: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
+    #[serde(default)]
+    pub inputs: Vec<String>,
+    #[serde(default = "default_idle_timeout")]
+    pub idle_timeout_seconds: u64,
+}
+
+fn default_idle_timeout() -> u64 {
+    900
+}
+
 /// Sends the files of its input datasets to an external store.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -113,6 +145,7 @@ impl Task {
         match self {
             Task::GatherData(t) => &t.id,
             Task::ExecInContainer(t) => &t.id,
+            Task::AgentChat(t) => &t.id,
             Task::UploadData(t) => &t.id,
         }
     }
@@ -121,6 +154,7 @@ impl Task {
         match self {
             Task::GatherData(_) => &[],
             Task::ExecInContainer(t) => &t.inputs,
+            Task::AgentChat(t) => &t.inputs,
             Task::UploadData(t) => &t.inputs,
         }
     }
@@ -157,14 +191,17 @@ impl ExecutionTaskDefinition {
                     bail!("task {id:?}: input {input:?} is not an earlier task");
                 }
             }
+            let build = match task {
+                Task::ExecInContainer(t) => t.build.as_deref(),
+                Task::AgentChat(t) => t.build.as_deref(),
+                _ => None,
+            };
+            if let Some(build) = build
+                && !is_relative_inside(build)
+            {
+                bail!("task {id:?}: build path {build:?} must stay inside the task folder");
+            }
             match task {
-                Task::ExecInContainer(t) => {
-                    if let Some(build) = &t.build
-                        && !is_relative_inside(build)
-                    {
-                        bail!("task {id:?}: build path {build:?} must stay inside the task folder");
-                    }
-                }
                 Task::GatherData(GatherDataTask { source: DataSource::HttpGet { file_name, .. }, .. })
                     if !is_safe_name(file_name) =>
                 {
@@ -205,7 +242,7 @@ mod tests {
 
     #[test]
     fn demo_definitions_parse_and_validate() {
-        for dir in ["demo/tasks/fhir2pdf", "demo/tasks/patient-report"] {
+        for dir in ["demo/tasks/fhir2pdf", "demo/tasks/patient-report", "demo/tasks/data-chat"] {
             ExecutionTaskDefinition::load_from_dir(Path::new(dir)).unwrap();
         }
     }

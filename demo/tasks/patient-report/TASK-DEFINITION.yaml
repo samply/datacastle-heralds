@@ -1,6 +1,10 @@
 # Patient cohort report:
 #   gather 100 patients from the FHIR store and the report parameters from the
 #   config API, compute statistics, render a PDF report, upload it to the store.
+title: Patient cohort report
+description: >
+  Collects 100 patients from the FHIR server and the report settings from the configuration service, computes cohort statistics (small groups are suppressed), renders a PDF report and uploads it to the report store.
+
 tasks:
   - id: patients
     type: GatherData

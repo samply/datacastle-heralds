@@ -4,6 +4,8 @@
 //! - `GET  /api/me`                            who is calling and what they may do
 //! - `GET  /api/tasks`                         available task definitions
 //! - `POST /api/commands/execute-task`         `{"task_name": "…"}` → appends an `ExecutionTaskCommand`
+//! - `POST /api/commands/{command_id}/chat`     `{"text": "…", "session_id": …}` → appends a `UserChatMessage`
+//! - `POST /api/commands/{command_id}/sessions/{session_id}/resume` → appends an `AgentSessionResumeRequested`
 //! - `GET  /api/events?after=<id>&limit=<n>`   events in append order
 //! - `GET  /api/outputs/{command_id}/{task_id}/{file}`   download an output file
 //!
@@ -25,7 +27,7 @@ use uuid::Uuid;
 
 use crate::auth::{Auth, Principal, Resource};
 use crate::datamodel::{ExecutionTaskDefinition, TASK_DEFINITION_FILE, is_safe_name};
-use crate::events::{Event, ExecutionTaskCommand, RequestedBy};
+use crate::events::{AgentSessionResumeRequested, Event, ExecutionTaskCommand, RequestedBy, UserChatMessage};
 use crate::store::EventStore;
 
 pub struct AppState {
@@ -43,6 +45,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/me", get(me))
         .route("/tasks", get(list_tasks))
         .route("/commands/execute-task", post(execute_task))
+        .route("/commands/{command_id}/chat", post(send_chat_message))
+        .route("/commands/{command_id}/sessions/{session_id}/resume", post(resume_session))
         .route("/events", get(list_events))
         .route("/outputs/{command_id}/{task_id}/{file}", get(get_output))
         .layer(middleware::from_fn_with_state(state.clone(), authenticate));
@@ -82,9 +86,10 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
 }
 
 impl AppState {
-    /// Checks `action` on `resource` for the caller against the ACL.
-    fn authorize(&self, caller: &Caller, action: &str, resource: Resource) -> Result<(), AppError> {
-        let Some(auth) = &self.auth else { return Ok(()) };
+    /// Checks `action` on `resource` for the caller against the ACL and
+    /// returns the name of the rule that allowed it (`None` without ACL).
+    fn authorize(&self, caller: &Caller, action: &str, resource: Resource) -> Result<Option<String>, AppError> {
+        let Some(auth) = &self.auth else { return Ok(None) };
         let Some(Extension(principal)) = caller else {
             return Err(AppError(StatusCode::UNAUTHORIZED, "not logged in".into()));
         };
@@ -94,7 +99,7 @@ impl AppState {
                 if action == "tasks:execute" {
                     eprintln!("acl: {} {action} {target:?} allowed by {rule:?}", principal.username());
                 }
-                Ok(())
+                Ok(Some(rule.to_string()))
             }
             None => {
                 eprintln!("acl: {} {action} {target:?} denied", principal.username());
@@ -125,6 +130,9 @@ struct Me {
     username: Option<String>,
     name: Option<String>,
     logout_url: Option<String>,
+    /// Realm roles and groups from the token, for display.
+    roles: Vec<String>,
+    groups: Vec<String>,
     can_read_tasks: bool,
     can_read_events: bool,
     /// Tasks this caller may execute.
@@ -132,7 +140,8 @@ struct Me {
 }
 
 async fn me(State(state): State<Arc<AppState>>, caller: Caller) -> Result<Json<Me>, AppError> {
-    let allowed = |action: &str, task: &str| state.authorize(&caller, action, Resource { task, dataset: "" }).is_ok();
+    let allowed =
+        |action: &str, task: &str| state.authorize(&caller, action, Resource { task, ..Default::default() }).is_ok();
     let mut can_execute = Vec::new();
     for task in state.task_names()? {
         if allowed("tasks:execute", task.as_str()) {
@@ -145,10 +154,18 @@ async fn me(State(state): State<Arc<AppState>>, caller: Caller) -> Result<Json<M
         username: caller.as_ref().map(|Extension(p)| p.username().to_string()),
         name: claims.and_then(|c| c["name"].as_str()).map(str::to_string),
         logout_url: state.auth.as_ref().and_then(|a| a.logout_url.clone()),
+        roles: strings(claims.map(|c| &c["realm_access"]["roles"])),
+        groups: strings(claims.map(|c| &c["groups"])),
         can_read_tasks: allowed("tasks:read", ""),
         can_read_events: allowed("events:read", ""),
         can_execute,
     }))
+}
+
+fn strings(v: Option<&Value>) -> Vec<String> {
+    v.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .unwrap_or_default()
 }
 
 #[derive(Serialize)]
@@ -185,19 +202,91 @@ async fn execute_task(
     if !is_safe_name(&req.task_name) {
         return Err(AppError::bad_request("invalid task name"));
     }
-    state.authorize(&caller, "tasks:execute", Resource { task: &req.task_name, dataset: "" })?;
+    let acl_rule =
+        state.authorize(&caller, "tasks:execute", Resource { task: &req.task_name, ..Default::default() })?;
     let task_dir = state.tasks_dir.join(&req.task_name);
     if !task_dir.join(TASK_DEFINITION_FILE).is_file() {
         return Err(AppError::not_found("no such task"));
     }
     let definition = ExecutionTaskDefinition::load_from_dir(&task_dir)?;
-    let requested_by = caller.map(|Extension(p)| RequestedBy {
-        subject: p.subject().to_string(),
-        username: p.username().to_string(),
+    let requested_by = requested_by(&caller).map(|r| RequestedBy {
+        claims: caller.as_ref().map(|Extension(p)| p.claims.clone()),
+        acl_rule,
+        ..r
     });
     let event = Event::ExecutionTaskCommand(ExecutionTaskCommand { task_name: req.task_name, definition, requested_by });
     let command_id = state.store.append(&event).await?;
     Ok((StatusCode::ACCEPTED, Json(ExecuteTaskResponse { command_id })))
+}
+
+fn requested_by(caller: &Caller) -> Option<RequestedBy> {
+    caller.as_ref().map(|Extension(p)| RequestedBy {
+        subject: p.subject().to_string(),
+        username: p.username().to_string(),
+        claims: None,
+        acl_rule: None,
+    })
+}
+
+/// The command event an execution started from.
+async fn load_command(state: &AppState, command_id: Uuid) -> Result<ExecutionTaskCommand, AppError> {
+    let stored = state.store.get(command_id).await?;
+    match stored.map(|s| serde_json::from_value::<Event>(s.event)) {
+        Some(Ok(Event::ExecutionTaskCommand(cmd))) => Ok(cmd),
+        _ => Err(AppError::not_found("no such execution")),
+    }
+}
+
+#[derive(Deserialize)]
+struct ChatRequest {
+    text: String,
+    #[serde(default)]
+    session_id: Option<Uuid>,
+}
+
+async fn send_chat_message(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+    Path(command_id): Path<Uuid>,
+    Json(req): Json<ChatRequest>,
+) -> Result<StatusCode, AppError> {
+    let text = req.text.trim();
+    if text.is_empty() || text.len() > 4000 {
+        return Err(AppError::bad_request("message must be 1–4000 characters"));
+    }
+    let cmd = load_command(&state, command_id).await?;
+    let by = cmd.requested_by.as_ref().map(|r| r.subject.as_str()).unwrap_or("");
+    state.authorize(&caller, "chat:write", Resource { task: &cmd.task_name, requested_by: by, ..Default::default() })?;
+    let event = Event::UserChatMessage(UserChatMessage {
+        command_id,
+        session_id: req.session_id,
+        text: text.to_string(),
+        author: requested_by(&caller),
+    });
+    state.store.append(&event).await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// Restarts a suspended agent session on its session folder.
+async fn resume_session(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+    Path((command_id, session_id)): Path<(Uuid, Uuid)>,
+) -> Result<StatusCode, AppError> {
+    let cmd = load_command(&state, command_id).await?;
+    match state.store.get(session_id).await?.map(|s| serde_json::from_value::<Event>(s.event)) {
+        Some(Ok(Event::AgentSessionCreated(c))) if c.command_id == command_id => {}
+        _ => return Err(AppError::not_found("no such session")),
+    }
+    let by = cmd.requested_by.as_ref().map(|r| r.subject.as_str()).unwrap_or("");
+    state.authorize(&caller, "chat:write", Resource { task: &cmd.task_name, requested_by: by, ..Default::default() })?;
+    let event = Event::AgentSessionResumeRequested(AgentSessionResumeRequested {
+        command_id,
+        session_id,
+        by: requested_by(&caller),
+    });
+    state.store.append(&event).await?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 #[derive(Deserialize)]
@@ -245,7 +334,13 @@ async fn get_output(
     if !is_safe_name(&task_id) || !is_safe_name(&file) {
         return Err(AppError::bad_request("invalid path"));
     }
-    state.authorize(&caller, "outputs:read", Resource { task: "", dataset: &task_id })?;
+    let cmd = load_command(&state, command_id).await?;
+    let by = cmd.requested_by.as_ref().map(|r| r.subject.as_str()).unwrap_or("");
+    state.authorize(
+        &caller,
+        "outputs:read",
+        Resource { task: &cmd.task_name, dataset: &task_id, requested_by: by },
+    )?;
     let path = state.output_root.join(command_id.to_string()).join(&task_id).join(&file);
     let bytes = tokio::fs::read(&path).await.map_err(|_| AppError::not_found("no such output"))?;
     let content_type = match path.extension().and_then(|e| e.to_str()) {

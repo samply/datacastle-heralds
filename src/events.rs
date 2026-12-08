@@ -14,6 +14,12 @@ pub enum Event {
     ExecutionTaskCommand(ExecutionTaskCommand),
     TaskProgress(TaskProgress),
     TaskOutputLog(TaskOutputLog),
+    UserChatMessage(UserChatMessage),
+    AgentChatMessage(AgentChatMessage),
+    AgentSessionCreated(AgentSessionCreated),
+    AgentSessionStarted(AgentSessionStarted),
+    AgentSessionStopped(AgentSessionStopped),
+    AgentSessionResumeRequested(AgentSessionResumeRequested),
     TaskResult(TaskResult),
 }
 
@@ -35,6 +41,13 @@ pub struct RequestedBy {
     /// The token's `sub` claim.
     pub subject: String,
     pub username: String,
+    /// All claims of the verified access token the request was made with
+    /// (the token itself is not stored). Recorded on commands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claims: Option<serde_json::Value>,
+    /// Name of the ACL rule that allowed the request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acl_rule: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +59,8 @@ pub enum Stage {
     Build,
     /// Running a container.
     Run,
+    /// Chatting with an agent container.
+    Chat,
     /// Sending data for an `UploadData` task.
     Upload,
 }
@@ -75,6 +90,79 @@ pub struct TaskOutputLog {
     pub task_id: String,
     pub stage: Stage,
     pub line: String,
+}
+
+/// A user's message to an agent session. It is stored first and then
+/// delivered (resuming the session if it is suspended), so the log holds the
+/// whole dialogue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserChatMessage {
+    pub command_id: Uuid,
+    /// The session it is for; without it, the command's latest session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<Uuid>,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<RequestedBy>,
+}
+
+/// A message from the agent of an `AgentChat` task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentChatMessage {
+    pub command_id: Uuid,
+    pub task_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<Uuid>,
+    pub text: String,
+}
+
+/// An `AgentChat` task set up an agent session. The id of this event is the
+/// session id. The session then lives on after the run has finished: its
+/// container is started, suspended when idle, and resumed on demand.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSessionCreated {
+    pub command_id: Uuid,
+    pub task_id: String,
+    pub spec: SessionSpec,
+}
+
+/// How to (re)start a session's container.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionSpec {
+    pub oci_image: String,
+    /// Input datasets: name → host path, mounted read-only at `/data/input/<name>`.
+    pub inputs: Vec<(String, std::path::PathBuf)>,
+    /// Host folder mounted read-write at `/data/session`; the agent keeps its
+    /// memory here, the herald the transcript.
+    pub session_dir: std::path::PathBuf,
+    pub idle_timeout_seconds: u64,
+}
+
+/// The session's container started: fresh (`resumed: false`) or on an
+/// existing session folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSessionStarted {
+    pub command_id: Uuid,
+    pub session_id: Uuid,
+    pub resumed: bool,
+}
+
+/// The session's container stopped; the session can be resumed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSessionStopped {
+    pub command_id: Uuid,
+    pub session_id: Uuid,
+    /// e.g. "agent ended the session", "idle for 600 s", "herald restarted"
+    pub reason: String,
+}
+
+/// Someone asked to resume a suspended session without sending a message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSessionResumeRequested {
+    pub command_id: Uuid,
+    pub session_id: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<RequestedBy>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

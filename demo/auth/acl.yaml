@@ -6,8 +6,9 @@
 #
 # `when` is a CEL expression (https://cel.dev) over:
 #   claims    the token's claims, e.g. claims.realm_access.roles, claims.groups
-#   action    tasks:read | tasks:execute | events:read | outputs:read
-#   resource  {task: "<task folder>", dataset: "<task id of an output>"}
+#   action    tasks:read | tasks:execute | events:read | outputs:read | chat:write
+#   resource  {task: "<task folder>", dataset: "<task id of an output>",
+#              requested_by: "<sub of whoever started the execution>"}
 #             (empty strings where not relevant)
 # A rule that cannot be evaluated (e.g. a missing claim) counts as false.
 
@@ -30,11 +31,21 @@ rules:
       && claims.realm_access.roles.exists(r,
            r in ["heralds-viewer", "heralds-researcher", "heralds-admin"])
 
-  - name: Researchers may run fhir2pdf
+  - name: Researchers may run fhir2pdf and the data chat
     actions: [tasks:execute]
     when: >
-      resource.task == "fhir2pdf"
+      resource.task in ["fhir2pdf", "data-chat"]
       && "heralds-researcher" in claims.realm_access.roles
+
+  - name: Only whoever started an execution may chat with its agent
+    actions: [chat:write]
+    when: >
+      resource.requested_by == claims.sub
+
+  - name: Chat transcripts are visible to whoever started the execution
+    actions: [outputs:read]
+    when: >
+      resource.dataset == "chat" && resource.requested_by == claims.sub
 
   - name: patient-report only for researchers at site Heidelberg
     actions: [tasks:execute]

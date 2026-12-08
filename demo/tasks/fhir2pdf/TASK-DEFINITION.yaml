@@ -1,0 +1,8 @@
+# Renders FHIR Bundles (JSON) into one PDF summary per bundle.
+# Inputs are mounted read-only at /data/input/<name>, results go to /data/output.
+oci_image: localhost/datacastle/fhir2pdf:0.1.0
+input_data_selections:
+  - name: patients
+    data_source: fhir-demo
+    data_path: patients
+    version: v1

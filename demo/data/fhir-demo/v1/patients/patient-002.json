@@ -1,0 +1,17 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {"resource": {"resourceType": "Patient", "id": "demo-002",
+      "name": [{"given": ["Max"], "family": "Mustermann"}],
+      "gender": "male", "birthDate": "1958-01-30"}},
+    {"resource": {"resourceType": "Condition", "id": "c1",
+      "subject": {"reference": "Patient/demo-002"},
+      "code": {"coding": [{"system": "http://snomed.info/sct", "code": "38341003", "display": "Hypertensive disorder"}]},
+      "onsetDateTime": "2019-06-14"}},
+    {"resource": {"resourceType": "Observation", "id": "o1", "status": "final",
+      "subject": {"reference": "Patient/demo-002"},
+      "code": {"coding": [{"system": "http://loinc.org", "code": "8480-6", "display": "Systolic blood pressure"}]},
+      "valueQuantity": {"value": 142, "unit": "mmHg"}, "effectiveDateTime": "2026-11-20"}}
+  ]
+}

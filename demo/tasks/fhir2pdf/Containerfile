@@ -1,0 +1,4 @@
+FROM docker.io/library/python:3.14-slim
+RUN pip install --no-cache-dir reportlab==4.4.4
+COPY fhir2pdf.py /app/fhir2pdf.py
+ENTRYPOINT ["python", "/app/fhir2pdf.py", "/data/input", "/data/output"]

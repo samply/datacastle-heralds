@@ -1,0 +1,21 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {"resource": {"resourceType": "Patient", "id": "demo-001",
+      "name": [{"given": ["Erika"], "family": "Musterfrau"}],
+      "gender": "female", "birthDate": "1964-08-12"}},
+    {"resource": {"resourceType": "Condition", "id": "c1",
+      "subject": {"reference": "Patient/demo-001"},
+      "code": {"coding": [{"system": "http://snomed.info/sct", "code": "44054006", "display": "Diabetes mellitus type 2"}]},
+      "onsetDateTime": "2015-03-01"}},
+    {"resource": {"resourceType": "Observation", "id": "o1", "status": "final",
+      "subject": {"reference": "Patient/demo-001"},
+      "code": {"coding": [{"system": "http://loinc.org", "code": "4548-4", "display": "Hemoglobin A1c"}]},
+      "valueQuantity": {"value": 7.2, "unit": "%"}, "effectiveDateTime": "2026-10-02"}},
+    {"resource": {"resourceType": "Observation", "id": "o2", "status": "final",
+      "subject": {"reference": "Patient/demo-001"},
+      "code": {"coding": [{"system": "http://loinc.org", "code": "29463-7", "display": "Body weight"}]},
+      "valueQuantity": {"value": 81.5, "unit": "kg"}, "effectiveDateTime": "2026-10-02"}}
+  ]
+}
